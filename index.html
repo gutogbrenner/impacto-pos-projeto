@@ -483,7 +483,7 @@ main{padding:30px 34px 64px;max-width:1440px;width:100%;margin:0 auto}
     </div>
     <div class="fld"><label>Como o cliente está se sentindo? (1 a 5, opcional)</label><div class="npsg" id="k_n" style="grid-template-columns:repeat(5,1fr)"></div></div>
     <div class="fld"><label>Semáforo</label><div class="sgb" id="k_sg"><button type="button" data-sg="verde" class="verde">Verde</button><button type="button" data-sg="amarelo" class="amarelo">Amarelo</button><button type="button" data-sg="vermelho" class="vermelho">Vermelho</button></div>
-      <div class="hint">Sugerido pela nota (1–2 vermelho, 3 amarelo, 4–5 verde). Vermelho é a única situação que vai ao GP no mesmo dia.</div></div>
+      <div class="hint">Sugerido pela nota (1–2 vermelho, 3 amarelo, 4–5 verde). Vermelho é a única situação que vai ao GP no mesmo dia. Depois de uma coleta com nota baixa, registre aqui a tratativa: o sinal deste contato passa a valer no semáforo, e a nota continua no histórico.</div></div>
     <div class="fld"><label for="k_txt">O que o cliente disse *</label><textarea id="k_txt" placeholder="Nas palavras dele, sem interpretar."></textarea></div>
     <div class="fld"><label for="k_enc">Encaminhamento</label><input id="k_enc" placeholder="O que vai para o resumo semanal da equipe"></div>
     <div class="ma"><span></span><div class="r"><button type="button" class="pl2" data-close="mCon">Cancelar</button><button class="sv" type="submit">Salvar contato</button></div></div>
@@ -1040,14 +1040,24 @@ function expCsv(){
 $("fileJson").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!ADMIN())return;const fr=new FileReader();fr.onload=ev=>{try{
   const d=JSON.parse(ev.target.result);if(!Array.isArray(d.projects)||!Array.isArray(d.reminders))throw 0;
   /* projeto com o mesmo cliente já no app: não duplica, só completa o que estiver vazio */
-  const same=p=>S.projects.find(x=>normTxt(x.cliente)===normTxt(p.cliente||""));
-  const cand=d.projects.filter(p=>p.id&&!P(p.id)),np=cand.filter(p=>!same(p)),mg=cand.filter(p=>same(p)),nr=d.reminders.filter(r=>r.id&&!R(r.id)),ne=(d.escopos||[]).filter(x=>!S.escopos.includes(x));
-  if(!cand.length&&!nr.length&&!ne.length)return toast("Nada novo no arquivo: tudo já existe.");
-  if(!confirm(`Adicionar ${np.length} projeto(s) novo(s), completar ${mg.length} que já existem (só campos e coletas vazios) e ${nr.length} ciclo(s)? Nada será apagado nem sobrescrito.`))return;
-  mg.forEach(p=>{const x=same(p),co={...(x.coletas||{})};Object.entries(p.coletas||{}).forEach(([k,v])=>{if(!co[k]||!co[k].status)co[k]={...(co[k]||{}),...v}});x.coletas=co;
-    ["telefone","email","csNome","gpNome","semestre","kickoff","squad","driveNome","contatoNome"].forEach(f=>{if(!x[f]&&p[f])x[f]=p[f]});
-    x.historico=[...(x.historico||[]),{em:nowIso(),por:ME,acao:"completou dados a partir de "+f.name}].slice(-30)});
-  S.projects.push(...np);S.reminders.push(...nr);norm();if(ne.length){S.escopos.push(...ne);saveEsc()}save();renderAll();toast("Backup restaurado (somente adições).");
+  /* mesmo projeto (mesmo id ou mesmo cliente): não duplica. Arquivo marcado "sync" atualiza status, datas e coletas importadas;
+     coletas registradas à mão no app nunca são sobrescritas. Sem "sync", só completa o que estiver vazio. */
+  const same=p=>P(p.id)||S.projects.find(x=>normTxt(x.cliente)===normTxt(p.cliente||""));
+  const cand=d.projects.filter(p=>p.id),np=cand.filter(p=>!same(p)),mg=cand.filter(p=>same(p)),ne=(d.escopos||[]).filter(x=>!S.escopos.includes(x));
+  const idMap={};mg.forEach(p=>{idMap[p.id]=same(p).id});
+  const nr=d.reminders.map(r=>{const pid=idMap[r.projetoId]||r.projetoId,m=r.tipo==="1 ano"?12:6;return{...r,projetoId:pid,id:idMap[r.projetoId]?`REM-${pid}-${m}`:r.id}})
+    .filter(r=>r.id&&!R(r.id)&&!S.reminders.some(x=>x.projetoId===r.projetoId&&x.tipo===r.tipo));
+  const ns=mg.filter(p=>p.sync).length;
+  if(!np.length&&!mg.length&&!nr.length&&!ne.length)return toast("Nada novo no arquivo: tudo já existe.");
+  if(!confirm(`Adicionar ${np.length} projeto(s) novo(s), atualizar ${ns} pela planilha de projetos (status, datas e coletas importadas), completar ${mg.length-ns} só nos campos vazios e agendar ${nr.length} ciclo(s) de NPS Impacto?\n\nNada é apagado, e coletas registradas no app não são sobrescritas.`))return;
+  mg.forEach(p=>{const x=same(p),co={...(x.coletas||{})};
+    Object.entries(p.coletas||{}).forEach(([k,v])=>{const o=co[k]||{},manual=o.status&&o.por&&o.por!=="importado";
+      if(!o.status||(p.sync&&!manual&&v.status))co[k]={...o,...v};else if(!o.link&&v.link)co[k]={...o,link:v.link}});x.coletas=co;
+    if(p.sync){["status","dataEntrega","kickoff","csNome","gpNome","squad","semestre"].forEach(f=>{if(p[f])x[f]=p[f]});if(!x.tipo&&p.tipo)x.tipo=p.tipo}
+    ["telefone","email","csNome","gpNome","semestre","kickoff","squad","driveNome","contatoNome","dataEntrega"].forEach(f=>{if(!x[f]&&p[f])x[f]=p[f]});
+    x.historico=[...(x.historico||[]),{em:nowIso(),por:ME,acao:(p.sync?"atualizado pela Planilha de Projetos via ":"completou dados a partir de ")+f.name}].slice(-30)});
+  np.forEach(p=>delete p.sync);
+  S.projects.push(...np);S.reminders.push(...nr);norm();if(ne.length){S.escopos.push(...ne);saveEsc()}save();renderAll();toast(`Importado: ${np.length} novo(s), ${mg.length} atualizado(s), ${nr.length} ciclo(s).`);
 }catch(x){toast("Arquivo inválido.")}};fr.readAsText(f)};
 const HM={titulo:["titulo","projeto","nome do projeto"],cliente:["cliente","empresa","razao social"],email:["e-mail","email"],telefone:["telefone","celular","whatsapp","fone"],responsavelEmail:["responsavel"],tipo:["escopo","tipo","servico"],status:["status"],dataEntrega:["entrega","data"],valor:["valor","preco"],gargalo:["gargalo","dor","problema","desafio"],solucao:["solucao","entregavel"],kpi:["kpi","metrica","indicador"],antes:["antes"],unidade:["unidade","unid"]};
 const toDate=v=>{if(v==null||v==="")return null;if(v instanceof Date&&!isNaN(v))return iso(v);if(typeof v==="number"){const d=new Date(Math.round((v-25569)*864e5));return iso(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))}
@@ -1147,7 +1157,9 @@ function semaforo(p){
   const up=c=>{if(c==="vermelho"||(c==="amarelo"&&cor==="verde"))cor=c};
   if(lc&&lc.sinal&&-diff(lc.data)<=30){up(lc.sinal);if(lc.sinal!=="verde")why.push(`último contato ${lc.sinal}`)}
   const feitas=COLS.map(([k,l])=>({k,l,c:colOf(p,k)})).filter(x=>x.c.status==="feita"&&x.c.nota!=null&&x.c.nota!=="").sort((a,b)=>(a.c.data||"").localeCompare(b.c.data||""));
-  const ult=feitas[feitas.length-1];if(ult){const nv=notaNivel(ult.k,ult.c.nota);if(nv==="baixa"){up("vermelho");why.push(`${ult.l} com nota ${ult.c.nota}`)}else if(nv==="media"){up("amarelo");why.push(`${ult.l} com nota ${ult.c.nota}`)}}
+  const ult=feitas[feitas.length-1],trat=ult&&lc&&lc.sinal&&(lc.data||"")>=(ult.c.data||"");
+  if(trat&&-diff(lc.data)>30){up(lc.sinal);if(lc.sinal!=="verde")why.push(`último contato ${lc.sinal}`)}
+  if(ult&&!trat){const nv=notaNivel(ult.k,ult.c.nota);if(nv==="baixa"){up("vermelho");why.push(`${ult.l} com nota ${ult.c.nota}`)}else if(nv==="media"){up("amarelo");why.push(`${ult.l} com nota ${ult.c.nota}`)}}
   const atr=COLS.filter(([k])=>colSt(p,k)==="atrasada").map(([,l])=>l);if(atr.length){up("amarelo");why.push(`coleta atrasada: ${atr.join(", ")}`)}
   const pi=pulsoInfo(p);if(pi&&pi.semContato!=null&&pi.semContato>SEM_CONTATO){up("amarelo");why.push(`${pi.semContato} dias sem contato`)}
   if(!lc&&!feitas.length&&p.kickoff&&-diff(p.kickoff)>SEM_CONTATO){up("amarelo");why.push("nenhum contato registrado")}
