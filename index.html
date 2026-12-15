@@ -381,6 +381,7 @@ main{padding:30px 34px 64px;max-width:1440px;width:100%;margin:0 auto}
       <div class="fld"><label for="f_sem">Semestre de início</label><input id="f_sem" placeholder="Ex.: 2027/1"></div>
       <div class="fld"><label for="f_kick">Data do kick-off</label><input type="date" id="f_kick"></div>
     </div>
+    <div class="f2"><div class="fld"><label for="f_tprev">Término previsto</label><input type="date" id="f_tprev"><div class="hint">Com kick-off e término, as coletas sem data ganham uma data prevista automática (≈). Data digitada na régua sempre vale mais.</div></div><div class="fld"></div></div>
     <div class="f2">
       <div class="fld"><label for="f_perfil">Perfil do cliente</label><select id="f_perfil"><option value="">Não definido</option><option>Relacional</option><option>Prático</option><option>Detalhista</option><option>Primeira consultoria</option></select></div>
       <div class="fld"><label for="f_canal">Canal e horário combinados</label><input id="f_canal" placeholder="Ex.: WhatsApp, à tarde"></div>
@@ -794,8 +795,8 @@ function projs(){
       ${p.status==="Em andamento"?projCsLine(p):""}${p.responsavelEmail?"":'<div class="nx" style="color:var(--er)">⚠ Sem responsável pelo follow-up</div>'}${nx}</div>`}).join(""):
     `<div class="card es" style="grid-column:1/-1"><b>${S.projects.length?"Nada encontrado":"Nenhum projeto ainda"}</b>${S.projects.length?"Tente outro termo ou filtro.":"Cadastre o primeiro projeto ou importe uma planilha em Configurações."}</div>`;
 }
-const F={titulo:"f_titulo",cliente:"f_cliente",email:"f_email",telefone:"f_telefone",responsavelEmail:"f_resp",tipo:"f_tipo",status:"f_status",dataEntrega:"f_entrega",valor:"f_valor",gargalo:"f_gargalo",solucao:"f_solucao",kpi:"f_kpi",antes:"f_antes",unidade:"f_unid",csEmail:"f_cs",gpEmail:"f_gp",semestre:"f_sem",kickoff:"f_kick",perfil:"f_perfil",canalPref:"f_canal",expectativa:"f_expect"};
-const FL={titulo:"título",cliente:"cliente",email:"e-mail",telefone:"telefone",responsavelEmail:"responsável",tipo:"escopo",status:"status",dataEntrega:"entrega",valor:"valor",gargalo:"gargalo",solucao:"solução",kpi:"KPI",antes:"valor antes",unidade:"unidade",csEmail:"CS",gpEmail:"GP",semestre:"semestre",kickoff:"kick-off",perfil:"perfil",canalPref:"canal combinado",expectativa:"expectativa",coletas:"régua de coletas"};
+const F={titulo:"f_titulo",cliente:"f_cliente",email:"f_email",telefone:"f_telefone",responsavelEmail:"f_resp",tipo:"f_tipo",status:"f_status",dataEntrega:"f_entrega",valor:"f_valor",gargalo:"f_gargalo",solucao:"f_solucao",kpi:"f_kpi",antes:"f_antes",unidade:"f_unid",csEmail:"f_cs",gpEmail:"f_gp",semestre:"f_sem",kickoff:"f_kick",terminoPrevisto:"f_tprev",perfil:"f_perfil",canalPref:"f_canal",expectativa:"f_expect"};
+const FL={titulo:"título",cliente:"cliente",email:"e-mail",telefone:"telefone",responsavelEmail:"responsável",tipo:"escopo",status:"status",dataEntrega:"entrega",valor:"valor",gargalo:"gargalo",solucao:"solução",kpi:"KPI",antes:"valor antes",unidade:"unidade",csEmail:"CS",gpEmail:"GP",semestre:"semestre",kickoff:"kick-off",terminoPrevisto:"término previsto",perfil:"perfil",canalPref:"canal combinado",expectativa:"expectativa",coletas:"régua de coletas"};
 function projRems(id){const p=P(id);$("projRems").innerHTML=S.reminders.filter(r=>r.projetoId===id).sort((a,b)=>a.dataAgendada.localeCompare(b.dataAgendada)).map(r=>row(r,p)).join("")||'<div class="empty">Defina a data de entrega e salve para gerar os ciclos.</div>'}
 function openP(id){
   editing=id;const p=id?P(id):null;
@@ -820,7 +821,7 @@ $("fProj").onsubmit=e=>{
   if(v("f_status")==="Entregue"&&!v("f_gargalo"))return toast("Descreva o gargalo inicial do cliente.");
   if(v("f_status")==="Entregue"&&!$("f_entrega").value)return toast("Informe a data de entrega.");
   const d={titulo:v("f_titulo"),cliente:v("f_cliente"),email:v("f_email").toLowerCase(),telefone:v("f_telefone"),responsavelEmail:v("f_resp").toLowerCase(),tipo:$("f_tipo").value,status:$("f_status").value,dataEntrega:$("f_entrega").value||null,valor:parseFloat($("f_valor").value)||null,gargalo:v("f_gargalo"),solucao:v("f_solucao"),kpi:v("f_kpi"),antes:$("f_antes").value===""?null:parseFloat($("f_antes").value),unidade:v("f_unid"),
-    csEmail:v("f_cs").toLowerCase(),gpEmail:v("f_gp").toLowerCase(),semestre:v("f_sem"),kickoff:$("f_kick").value||null,perfil:$("f_perfil").value,canalPref:v("f_canal"),expectativa:v("f_expect")};
+    csEmail:v("f_cs").toLowerCase(),gpEmail:v("f_gp").toLowerCase(),semestre:v("f_sem"),kickoff:$("f_kick").value||null,terminoPrevisto:$("f_tprev").value||null,perfil:$("f_perfil").value,canalPref:v("f_canal"),expectativa:v("f_expect")};
   d.coletas=reguaRead(editing?P(editing):null);
   if(d.status==="Entregue"&&!d.responsavelEmail)d.responsavelEmail=d.csEmail||ME;
   const was=editing;let p;
@@ -1053,7 +1054,7 @@ $("fileJson").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!A
   mg.forEach(p=>{const x=same(p),co={...(x.coletas||{})};
     Object.entries(p.coletas||{}).forEach(([k,v])=>{const o=co[k]||{},manual=o.status&&o.por&&o.por!=="importado";
       if(!o.status||(p.sync&&!manual&&v.status))co[k]={...o,...v};else{if(!o.link&&v.link)o.link=v.link;if(!o.gatilho&&v.gatilho)o.gatilho=v.gatilho;co[k]={...o}}});x.coletas=co;
-    if(p.sync){["status","dataEntrega","kickoff","csNome","gpNome","squad","semestre","driveUrl"].forEach(f=>{if(p[f])x[f]=p[f]});if(!x.tipo&&p.tipo)x.tipo=p.tipo}
+    if(p.sync){["status","dataEntrega","kickoff","csNome","gpNome","squad","semestre","driveUrl","terminoPrevisto"].forEach(f=>{if(p[f])x[f]=p[f]});if(!x.tipo&&p.tipo)x.tipo=p.tipo}
     ["telefone","email","csNome","gpNome","semestre","kickoff","squad","driveNome","contatoNome","dataEntrega"].forEach(f=>{if(!x[f]&&p[f])x[f]=p[f]});
     x.historico=[...(x.historico||[]),{em:nowIso(),por:ME,acao:(p.sync?"atualizado pela Planilha de Projetos via ":"completou dados a partir de ")+f.name}].slice(-30)});
   np.forEach(p=>delete p.sync);
@@ -1130,7 +1131,14 @@ const firstName=e=>{const n=nm(e);return n&&n!==e?n.split(" ")[0]:(e||"").split(
 const notaNum=v=>{if(v==null||v==="")return null;if(typeof v==="number")return v;const s=String(v).trim();const m=s.match(/^(\d+(?:[.,]\d+)?)\s*(?:\/\s*\d+)?$/);return m?parseFloat(m[1].replace(",",".")):null};
 /* nível da nota: baixa (risco), media (atenção) ou boa */
 function notaNivel(k,v){const n=notaNum(v);if(n==null)return null;if(COLE[k]===10)return n<=6?"baixa":n<=8?"media":"boa";return n<=2?"baixa":n<=3.5?"media":"boa"}
-const colOf=(p,k)=>(p.coletas&&p.coletas[k])||{};
+const colRaw=(p,k)=>(p.coletas&&p.coletas[k])||{};
+/* data prevista automática: proporção do projeto entre kick-off e término previsto (ou duração típica do escopo, do Manual de Entregáveis) */
+const DUR_ESC={"Marketing":16,"Pesquisa":10,"Viabilidade":14,"Processos":14,"Financeiro":12,"Precificação":6,"Estruturação Comercial":16,"Planejamento Estratégico":16,"Plano de Negócios":16,"Atração e Seleção":7};
+const POS={csatCom:null,csat1:.3,feedMiddle:.5,csat2:.75,nps:null};
+function fimPrev(p){if(p.terminoPrevisto)return p.terminoPrevisto;if(!p.kickoff)return null;return addD(p.kickoff,7*(DUR_ESC[p.tipo]||16))}
+function autoPrev(p,k){if(!p.kickoff||p.status!=="Em andamento")return null;const fim=fimPrev(p),tot=Math.round((new Date(fim)-new Date(p.kickoff))/864e5);if(!(tot>0))return null;
+  if(k==="csatCom")return addD(p.kickoff,3);if(k==="nps")return addD(fim,7);return addD(p.kickoff,Math.round(tot*POS[k]))}
+const colOf=(p,k)=>{const c=colRaw(p,k);if(c.status||c.prev)return c;const a=autoPrev(p,k);return a?{...c,prev:a,auto:true}:c};
 function colSt(p,k){
   const c=colOf(p,k);
   if(c.status==="feita")return notaNivel(k,c.nota)==="baixa"?"baixa":"feita";
@@ -1138,7 +1146,7 @@ function colSt(p,k){
   if(p.status==="Cancelado")return"canc";
   if(!c.prev)return"semdata";
   if(p.status==="Pausado")return"pausada";
-  const d=diff(c.prev);return d<0?"atrasada":d<=14?"proxima":"agendada";
+  const d=diff(c.prev);return d<(c.auto?-7:0)?"atrasada":d<=14?"proxima":"agendada";
 }
 const COLLB={feita:"feita",baixa:"nota baixa",nao:"não teve",atrasada:"atrasada",proxima:"em breve",agendada:"agendada",semdata:"sem data",pausada:"pausada",canc:"cancelado"};
 const contatos=p=>(p.contatos||[]).slice().sort((a,b)=>(a.data||"").localeCompare(b.data||""));
@@ -1184,7 +1192,7 @@ function projCsLine(p){
 }
 /* ---------- editor da régua dentro do modal do projeto ---------- */
 function reguaEd(p){
-  $("reguaEd").innerHTML=COLS.map(([k,l])=>{const c=p?colOf(p,k):{};return`<div class="rgd"><span>${l}${c.status==="feita"?' <span class="tag g">feita</span>':c.status==="nao_teve"?' <span class="tag">não teve</span>':""}</span><input type="date" data-rg-d="${k}" value="${esc(c.prev||"")}"><input data-rg-g="${k}" value="${esc(c.gatilho||"")}" placeholder="${{csatCom:"Ex.: após o kick-off",csat1:"Ex.: após as primeiras entregas",feedMiddle:"Ex.: na metade do projeto",csat2:"Ex.: após a segunda metade",nps:"Ex.: ao final do projeto"}[k]}"></div>`}).join("");
+  $("reguaEd").innerHTML=COLS.map(([k,l])=>{const c=p?colRaw(p,k):{},ap=p&&!c.status&&!c.prev?autoPrev(p,k):null;return`<div class="rgd"><span>${l}${ap?`<br><small class="mu">≈ ${fmt(ap)} (automática)</small>`:""}${c.status==="feita"?' <span class="tag g">feita</span>':c.status==="nao_teve"?' <span class="tag">não teve</span>':""}</span><input type="date" data-rg-d="${k}" value="${esc(c.prev||"")}" title="${ap?"Prevista automaticamente: "+fmt(ap):""}"><input data-rg-g="${k}" value="${esc(c.gatilho||"")}" placeholder="${{csatCom:"Ex.: após o kick-off",csat1:"Ex.: após as primeiras entregas",feedMiddle:"Ex.: na metade do projeto",csat2:"Ex.: após a segunda metade",nps:"Ex.: ao final do projeto"}[k]}"></div>`}).join("");
 }
 function reguaRead(p){
   const out=JSON.parse(JSON.stringify((p&&p.coletas)||{}));
@@ -1206,7 +1214,7 @@ function acomp(){
 function acCard(p){
   const s=semaforo(p),pi=pulsoInfo(p),lc=lastContato(p);
   const chips=COLS.map(([k,l])=>{const c=colOf(p,k),x=colSt(p,k),cls={feita:"feita",baixa:"baixa",nao:"nao",atrasada:"atrasada",proxima:"proxima",agendada:"agendada"}[x]||"";
-    const sub=x==="feita"||x==="baixa"?(c.nota!=null&&c.nota!==""?`nota ${esc(c.nota)}`:"feita"):x==="nao"?"não teve":c.prev?`${fmt(c.prev)} · ${COLLB[x]}`:x==="semdata"&&c.gatilho?esc(cut(c.gatilho.replace(/ \(padrão.*\)$/,""),38)):COLLB[x];
+    const sub=x==="feita"||x==="baixa"?(c.nota!=null&&c.nota!==""?`nota ${esc(c.nota)}`:"feita"):x==="nao"?"não teve":c.prev?`${c.auto?"≈ ":""}${fmt(c.prev)} · ${COLLB[x]}`:x==="semdata"&&c.gatilho?esc(cut(c.gatilho.replace(/ \(padrão.*\)$/,""),38)):COLLB[x];
     return`<button class="ch ${cls}" data-act="col" data-id="${p.id}" data-k="${k}" title="${esc(c.gatilho||"")}">${l}<small>${sub}</small></button>`}).join("");
   const pul=pi?(pi.due?`<span class="tag a">Pulso pendente desde ${fmt(pi.next)}</span>`:pi.cobre?`<span class="mu sm">Próximo pulso coberto pela coleta ${esc(pi.cobre)}</span>`:`<span class="mu sm">Próximo pulso ${fmt(pi.next)} (${rel(pi.next)})</span>`):"";
   const btn=(pi?`${p.telefone?`<button class="mini o${pi.due?" due":""}" data-act="pulso" data-id="${p.id}">＋ Pulso</button>`:""}`:"")+`<button class="mini o" data-act="con" data-id="${p.id}">＋ Contato</button>${p.driveUrl?`<a class="mini o" href="${esc(p.driveUrl)}" target="_blank" rel="noopener">📁 Drive</a>`:""}<button class="mini solid" data-act="proj" data-id="${p.id}">Abrir projeto</button>`;
