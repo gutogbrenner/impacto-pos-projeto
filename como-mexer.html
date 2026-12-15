@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Por fora — como mexer na ferramenta de CS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --page:#dfe3da;
+  --sage:#a9b8a0; --cream:#f4f3ee; --charcoal:#1b1d1a; --coral:#e86a33;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ color-scheme:dark; --page:#070d0a; } }
+:root[data-theme="dark"]{ color-scheme:dark; --page:#070d0a; }
+*{ box-sizing:border-box; }
+html,body{ height:100%; margin:0; }
+body{ background:var(--page); font-family:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif; display:grid; place-items:center; overflow:hidden; }
+.viewport{ width:100vw; height:100%; display:grid; place-items:center; }
+.stage{ position:relative; width:1280px; height:720px; flex:none; transform-origin:center; border-radius:18px; overflow:hidden; isolation:isolate;
+  box-shadow:0 40px 90px -30px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.08); background:#0b130f; }
+
+/* cenas */
+.scene{ position:absolute; inset:0; visibility:hidden; z-index:1; overflow:hidden; contain:layout paint; }
+.scene > canvas.bg, .scene > svg.fx{ position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; }
+.stage.moving .scene > svg.hero, .stage.moving .scene > .headline, .stage.moving .scene > canvas.bg, .stage.moving .scene > svg.fx, .stage.moving .scene > .ui{ will-change:transform; }
+.stage.moving .seal .ring-text, .stage.moving .flow-vein{ animation-play-state:paused; }
+.scene > canvas.hero3d{ position:absolute; inset:0; width:100%; height:100%; z-index:3; cursor:grab; touch-action:none; }
+.scene > canvas.hero3d.dragging{ cursor:grabbing; } .scene > canvas.hero3d.hot{ cursor:pointer; }
+.scene.has3d > svg.hero{ display:none; }
+.stage.moving .scene > canvas.hero3d{ will-change:transform; }
+.shade{ position:absolute; inset:0; background:#050806; opacity:0; pointer-events:none; visibility:hidden; }
+.scene.is-active{ visibility:visible; }
+.scene > svg.bg, .scene > svg.hero, .scene > .ui{ position:absolute; inset:0; width:100%; height:100%; }
+.scene > svg.bg{ z-index:1; }
+.headline{ z-index:2; position:absolute; left:46px; top:236px; margin:0; font-weight:800; font-size:262px; line-height:.86;
+  letter-spacing:-.065em; color:var(--cream); font-variation-settings:"opsz" 96; white-space:nowrap; text-shadow:0 18px 32px rgba(0,0,0,.32); user-select:none; }
+.headline .ch{ display:inline-block; white-space:pre; }
+.headline .ghost{ color:transparent; }
+.scene > svg.hero{ z-index:3; }
+.scene > .ui{ z-index:4; pointer-events:none; }
+.ui > *{ pointer-events:auto; }
+
+/* chrome fixo */
+.chrome{ position:absolute; left:32px; top:28px; z-index:20; display:flex; flex-direction:column; gap:12px; }
+.emblem{ display:flex; align-items:center; gap:12px; color:var(--cream); }
+.emblem .mark{ width:44px; height:44px; border-radius:13px; background:rgba(20,30,24,.45);
+  border:1px solid rgba(244,243,238,.22); display:grid; place-items:center; font-size:24px; font-weight:700; line-height:1; }
+.emblem .name{ font-size:15px; font-weight:500; line-height:1.25; }
+.emblem .name span{ display:block; color:var(--sage); font-weight:400; transition:opacity .3s; }
+.progress{ display:flex; gap:6px; padding-left:2px; }
+.progress button{ width:18px; height:6px; padding:0; border:0; border-radius:99px; background:rgba(244,243,238,.28); cursor:pointer; transition:width .4s cubic-bezier(.2,.8,.2,1), background .3s; }
+.progress button[aria-current="true"]{ width:42px; background:var(--cream); }
+.progress button:focus-visible{ outline:2px solid var(--coral); outline-offset:3px; }
+.toolbtn{ align-self:flex-start; margin-top:2px; display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:99px; background:rgba(20,30,24,.45); border:1px solid rgba(244,243,238,.22); color:var(--cream); font:500 14px/1 inherit; font-family:inherit; text-decoration:none; transition:background .3s, border-color .3s; }
+.toolbtn:hover{ background:var(--coral); border-color:var(--coral); }
+.toolbtn:focus-visible{ outline:2px solid var(--coral); outline-offset:3px; }
+.toolbtn i{ font-style:normal; font-size:13px; opacity:.8; }
+
+/* pílula */
+.pill{ position:absolute; right:32px; top:30px; display:flex; align-items:center; padding:5px; gap:4px; border-radius:999px;
+  background:rgba(20,30,24,.42); border:1px solid rgba(244,243,238,.22); }
+.pill .ico{ width:34px; height:34px; display:grid; place-items:center; color:var(--cream); }
+.pill .sep{ width:1px; height:20px; background:rgba(244,243,238,.3); }
+.pill button{ font:inherit; font-size:14px; font-weight:500; border:0; cursor:pointer; padding:9px 16px; border-radius:999px; color:var(--cream); background:transparent; transition:background .25s, color .25s; }
+.pill button[aria-pressed="true"]{ background:var(--cream); color:var(--charcoal); }
+.pill button:focus-visible, .card button:focus-visible, .seg:focus-visible, .seal:focus-visible, .pin:focus-visible{ outline:2px solid var(--coral); outline-offset:3px; }
+
+/* frase de apoio */
+.lede{ position:absolute; left:52px; bottom:52px; width:420px; color:var(--cream); }
+.lede p{ margin:0; font-size:21px; line-height:1.35; color:rgba(244,243,238,.92); }
+.lede .hint{ margin-top:14px; font-size:13px; color:var(--sage); display:flex; align-items:center; gap:8px; }
+.lede .hint i{ width:8px; height:8px; border-radius:50%; background:var(--coral); display:inline-block; box-shadow:0 0 0 4px rgba(232,106,51,.25); }
+
+/* selo */
+.seal{ position:absolute; left:1000px; top:330px; width:104px; height:104px; z-index:5; cursor:pointer; border:0; padding:0; background:none; }
+.seal svg{ width:100%; height:100%; overflow:visible; filter:drop-shadow(0 14px 18px rgba(0,0,0,.35)); transition:transform .35s cubic-bezier(.2,.8,.2,1); }
+.seal:hover svg{ transform:scale(1.08) rotate(-6deg); }
+.seal .ring-text{ transform-origin:59px 59px; animation:spin 22s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+
+/* card */
+.card{ position:absolute; right:32px; bottom:32px; width:330px; border-radius:18px; background:#f4f3ee; color:var(--charcoal); z-index:7;
+  box-shadow:0 24px 50px -18px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.7); padding:18px 18px 16px; }
+.card .top{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.card .tag{ font-size:13px; font-weight:500; padding:5px 10px; border-radius:999px; background:#dfe6d8; color:#34452f; }
+.card .tag b{ font-weight:700; }
+.card button.expand{ width:34px; height:34px; border-radius:12px; border:0; cursor:pointer; background:var(--charcoal); color:var(--cream); display:grid; place-items:center; transition:transform .35s, background .3s; flex:none; }
+.card.open button.expand{ transform:rotate(45deg); background:var(--coral); }
+.card h2{ margin:14px 0 6px; font-size:24px; line-height:1.05; letter-spacing:-.03em; font-weight:700; }
+.card p{ margin:0; font-size:14.5px; line-height:1.45; color:#3a3d37; }
+.card .rule{ margin-top:12px; padding:10px 12px; border-radius:12px; background:#ece9df; font-size:13.5px; line-height:1.35; display:flex; gap:8px; align-items:flex-start; transition:background .3s; }
+.card .rule.warn{ background:#f6dccd; }
+.card .rule svg{ flex:none; margin-top:1px; }
+.card .more{ margin:14px 0 0; padding:12px 0 0; border-top:1px solid #d9d5c8; display:none; }
+.card.open .more{ display:block; }
+.more ol{ list-style:none; margin:0; padding:0; }
+.more li{ display:grid; grid-template-columns:26px 1fr; gap:8px; font-size:13.5px; line-height:1.35; padding:4px 0; }
+.more li span{ font-weight:700; color:var(--coral); }
+.more li b{ font-weight:700; }
+.more .tpl{ font-size:13px; line-height:1.45; background:#1b1d1a; color:#f4f3ee; border-radius:12px; padding:12px; margin:0 0 10px; }
+.more .copy{ font:inherit; font-size:13px; font-weight:700; border:0; border-radius:10px; padding:8px 12px; background:var(--coral); color:#1b1d1a; cursor:pointer; }
+
+/* rótulos flutuantes */
+.label{ position:absolute; z-index:6; display:flex; align-items:center; gap:8px; padding:7px 12px 7px 8px; border-radius:12px;
+  background:rgba(27,29,26,.86); color:var(--cream); font-size:13.5px; border:1px solid rgba(244,243,238,.16);
+  white-space:nowrap; transition:opacity .35s, transform .35s, background .3s; }
+.label i{ width:10px; height:10px; border-radius:3px; display:inline-block; flex:none; }
+.label b{ font-weight:700; }
+
+/* cena 0: tronco */
+.s0 .label{ opacity:0; transform:translateY(8px); pointer-events:none; }
+.s0.exploded .label{ opacity:1; transform:none; }
+.seg{ cursor:pointer; transition:transform .6s cubic-bezier(.2,.8,.2,1), filter .3s; outline:none; }
+.seg:hover{ filter:brightness(1.1); }
+.seg.dim{ filter:saturate(.6) brightness(.72); }
+#g-casca, #g-aneis, #g-cerne{ transform-box:view-box; transform-origin:650px 528px; }
+.s0.exploded #g-casca{ transform:translate(-74px,-18px) rotate(-5deg); }
+.s0.exploded #g-aneis{ transform:translate(-24px,-6px); }
+.s0.exploded #g-cerne{ transform:translate(10px,3px) scale(1.06); }
+
+/* cena 1: entalhe */
+#vago, #especifico{ transition:opacity .45s, transform .45s; transform-box:fill-box; transform-origin:center; }
+.s1.is-vago #especifico{ opacity:0; transform:translateY(10px); }
+.s1:not(.is-vago) #vago{ opacity:0; transform:translateY(-10px); }
+
+/* cena 2: anéis */
+.pin{ cursor:pointer; }
+.pin circle{ transition:fill .35s, r .35s, stroke .35s; }
+#undoBand{ transition:opacity .5s; opacity:0; }
+.s2.undone #undoBand{ opacity:1; }
+.label.commit{ cursor:pointer; padding:6px 11px 6px 8px; font-size:13px; }
+.label.commit.on{ background:rgba(232,106,51,.92); color:#1b1d1a; border-color:transparent; }
+.label.commit.gone{ opacity:.45; text-decoration:line-through; }
+
+/* cena 3: cerne */
+#shell{ transition:stroke-dasharray .6s, opacity .4s; }
+.s3.open-rules #shell{ stroke-dasharray:26 34; animation:spin-shell 9s linear infinite; }
+@keyframes spin-shell{ to{ stroke-dashoffset:-600; } }
+.flow-vein{ stroke-dasharray:4 16; animation:flow 1.6s linear infinite; }
+@keyframes flow{ to{ stroke-dashoffset:-40; } }
+.s3.open-rules .flow-vein{ stroke:#ffe2b8; animation-duration:.5s; }
+#coreGlow{ transition:opacity .5s; }
+.s3.open-rules #coreGlow{ opacity:.35; }
+#lockClosed, #lockOpen{ transition:opacity .3s; }
+#lockOpen{ opacity:0; }
+.s3.open-rules #lockOpen{ opacity:1; } .s3.open-rules #lockClosed{ opacity:0; }
+.label.node i{ border-radius:50%; background:#f0a25a; box-shadow:0 0 10px #f0a25a; }
+
+/* transição */
+.wipe, .iris{ position:absolute; width:2400px; height:2400px; border-radius:50%; pointer-events:none; visibility:hidden; transform:scale(0); will-change:transform; }
+.iris{ overflow:hidden; visibility:visible; }
+.iris > .scene{ inset:auto; width:1280px; height:720px; will-change:transform; }
+.wipe.coral{ background:#e86a33; } .wipe.cream{ background:#f4f3ee; }
+.rings{ position:absolute; inset:0; z-index:15; pointer-events:none; overflow:hidden; }
+.rings span{ position:absolute; width:1000px; height:1000px; margin:-500px 0 0 -500px; border-radius:50%; border:2px solid var(--cream); transform:scale(0); will-change:transform, opacity; }
+.rings span.c{ border-color:var(--coral); border-width:3px; }
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation:none !important; transition:none !important; }
+}
+</style>
+</head>
+<body>
+<div class="viewport">
+<div class="stage" id="stage">
+
+<!-- ===================== CENA 0 · POR FORA ===================== -->
+<section class="scene s0 is-active" data-name="Visão geral" data-seal="salve antes • teste depois •">
+  <svg class="bg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="s0sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c4a35"/><stop offset=".55" stop-color="#173022"/><stop offset="1" stop-color="#0c1a13"/></linearGradient>
+      <radialGradient id="s0sun" cx="1000" cy="40" r="620" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f6d08e" stop-opacity=".75"/><stop offset=".35" stop-color="#d9a35f" stop-opacity=".22"/><stop offset="1" stop-color="#d9a35f" stop-opacity="0"/></radialGradient>
+      <linearGradient id="s0ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a8" stop-opacity=".32"/><stop offset="1" stop-color="#ffe3a8" stop-opacity="0"/></linearGradient>
+      <linearGradient id="s0fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb49a" stop-opacity="0"/><stop offset=".6" stop-color="#9fb49a" stop-opacity=".18"/><stop offset="1" stop-color="#0c1a13" stop-opacity="0"/></linearGradient>
+      <radialGradient id="s0moss" cx="640" cy="760" r="760" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5d7a45"/><stop offset=".45" stop-color="#2e4a2a"/><stop offset="1" stop-color="#0f2219" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1280" height="720" fill="url(#s0sky)"/>
+    <rect width="1280" height="720" fill="url(#s0sun)"/>
+    <g fill="#2f4b37" opacity=".7" filter="url(#blur6)" data-trees="18,10,26,11"></g>
+    <g style="mix-blend-mode:screen">
+      <polygon points="1010,-20 1090,-20 760,720 520,720" fill="url(#s0ray)" opacity=".7"/>
+      <polygon points="1120,-20 1160,-20 1010,720 880,720" fill="url(#s0ray)" opacity=".5"/>
+      <polygon points="940,-20 970,-20 420,720 330,720" fill="url(#s0ray)" opacity=".35"/>
+    </g>
+    <g fill="#1a3324" opacity=".9" filter="url(#blur2)" data-trees="9,22,46,29"></g>
+    <rect y="300" width="1280" height="420" fill="url(#s0fog)"/>
+    <ellipse cx="640" cy="760" rx="900" ry="190" fill="url(#s0moss)"/>
+    <g fill="#0a1510">
+      <path d="M-20 -10 C 30 200, 18 460, 40 740 L -20 740 Z"/>
+      <path d="M1238 -10 C 1222 220, 1250 470, 1232 740 L 1300 740 L 1300 -10 Z"/>
+    </g>
+    <g fill="#ffe7b6" data-dust="560,40,560,560,34,42"></g>
+    <rect width="1280" height="720" filter="url(#grain)" opacity=".07"/>
+    <ellipse cx="676" cy="690" rx="200" ry="24" fill="#050b08" opacity=".55" filter="url(#blur6)"/>
+  </svg>
+  <h1 class="headline" data-text="por fora"></h1>
+  <svg class="hero" viewBox="0 0 1280 720" aria-label="Corte de um tronco: a casca é o Claude, os anéis são o GitHub e o cerne é o Firebase">
+    <defs>
+      <radialGradient id="woodFace" cx="632" cy="514" r="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#efcf9f"/><stop offset=".7" stop-color="#e2bd8f"/><stop offset="1" stop-color="#cf9f6a"/></radialGradient>
+      <radialGradient id="heartG" cx="640" cy="528" r="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9a5634"/><stop offset="1" stop-color="#6e3a22"/></radialGradient>
+      <linearGradient id="edgeG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a1d15"/><stop offset=".5" stop-color="#4a3424"/><stop offset="1" stop-color="#22170f"/></linearGradient>
+    </defs>
+    <g filter="url(#drop)">
+      <g id="g-casca" class="seg" data-go="1" tabindex="0" role="button" aria-label="Entrar na casca: Claude">
+        <path id="edgeShape" fill="url(#edgeG)"/>
+        <path id="edgeTex" fill="#000" opacity=".5" filter="url(#barkTex)"/>
+        <path id="barkRing" fill="#3a291e" fill-rule="evenodd"/>
+        <path id="barkLip" fill="none" stroke="#7a5a3e" stroke-width="2" opacity=".8"/>
+      </g>
+      <g id="g-aneis" class="seg" data-go="2" tabindex="0" role="button" aria-label="Entrar nos anéis: GitHub">
+        <path id="woodDisk" fill="url(#woodFace)"/>
+        <g id="ringLines" fill="none" stroke="#b07e4c" stroke-linecap="round"></g>
+        <g id="cracks" fill="none" stroke="#8b5f37" stroke-width="1.4" opacity=".55"></g>
+      </g>
+      <g id="g-cerne" class="seg" data-go="3" tabindex="0" role="button" aria-label="Entrar no cerne: Firebase">
+        <path id="heartShape" fill="url(#heartG)"/>
+        <g id="heartLines" fill="none" stroke="#4e2614" stroke-width="1.2" opacity=".7"></g>
+        <circle cx="640" cy="528" r="3.2" fill="#3a1a0c"/>
+      </g>
+    </g>
+  </svg>
+  <div class="ui">
+    <div class="pill" role="group" aria-label="Modo de visualização do tronco">
+      <span class="ico" aria-hidden="true"><svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 1h14M1 6h14M1 11h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" data-mode="whole" aria-pressed="true">Inteiro</button>
+      <button type="button" data-mode="exploded" aria-pressed="false">Abrir camadas</button>
+    </div>
+    <div class="lede">
+      <p>Para mudar a ferramenta de CS, você mexe só na casca. O Claude escreve o código, o GitHub guarda cada versão e o Firebase protege o NPS de todos os projetos no cerne.</p>
+      <p class="hint"><i></i>Toque em uma camada para entrar nela</p>
+    </div>
+    <button class="seal" type="button" aria-label="Próxima camada: casca"></button>
+    <span class="label" style="left:330px; top:470px;"><i style="background:#3a291e;border:1px solid #7a5a3e"></i><b>Casca</b> Claude, o código</span>
+    <span class="label" style="left:520px; top:332px;"><i style="background:#e2bd8f"></i><b>Anéis</b> GitHub, as versões</span>
+    <span class="label" style="left:690px; top:612px;"><i style="background:#8a4a2c"></i><b>Cerne</b> Firebase, os dados</span>
+    <aside class="card" aria-live="polite">
+      <div class="top"><span class="tag" data-f="tag"><b>Casca</b> · Claude</span>
+        <button class="expand" type="button" aria-expanded="false" aria-label="Ver o fluxo de uma mudança"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <h2 data-f="title">Onde você mexe</h2>
+      <p data-f="text">O código do index.html. Diga o que mudar, onde, e o que não pode mudar. Peça o arquivo inteiro de volta.</p>
+      <div class="rule"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#e86a33"/></svg><span data-f="rule">Desligue a automação antes de testar.</span></div>
+      <div class="more"><ol>
+        <li><span>1</span><div><b>Salvar.</b> Backup .json em Configurações e o index.html atual do GitHub.</div></li>
+        <li><span>2</span><div><b>Pedir.</b> Ao Claude, com o index.html atual anexado.</div></li>
+        <li><span>3</span><div><b>Testar.</b> Com a automação desligada, o que mudou e o que estava perto.</div></li>
+        <li><span>4</span><div><b>Publicar.</b> Commit com mensagem clara.</div></li>
+        <li><span>5</span><div><b>Conferir.</b> A ferramenta no ar, em cerca de 1 minuto.</div></li>
+      </ol></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ===================== CENA 1 · CLAUDE ===================== -->
+<section class="scene s1" data-name="Casca: Claude" data-seal="um pedido por vez • um pedido por vez •">
+  <svg class="bg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="s1sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3418"/><stop offset=".55" stop-color="#2b170b"/><stop offset="1" stop-color="#120a05"/></linearGradient>
+      <radialGradient id="s1sun" cx="170" cy="470" r="720" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffc16e" stop-opacity=".95"/><stop offset=".22" stop-color="#e8873a" stop-opacity=".45"/><stop offset=".6" stop-color="#a04a1c" stop-opacity=".12"/><stop offset="1" stop-color="#a04a1c" stop-opacity="0"/></radialGradient>
+      <linearGradient id="s1ray" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd59a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd59a" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="1280" height="720" fill="url(#s1sky)"/>
+    <rect width="1280" height="720" fill="url(#s1sun)"/>
+    <g fill="#6b3a18" opacity=".55" filter="url(#blur6)" data-trees="16,10,24,71"></g>
+    <g style="mix-blend-mode:screen">
+      <polygon points="-40,380 -40,520 1300,260 1300,200" fill="url(#s1ray)" opacity=".55"/>
+      <polygon points="-40,450 -40,500 1300,470 1300,420" fill="url(#s1ray)" opacity=".4"/>
+    </g>
+    <g fill="#3a1e0c" opacity=".95" filter="url(#blur2)" data-trees="8,26,52,93"></g>
+    <g data-canopy="1" filter="url(#blur6)" opacity=".9"></g>
+    <ellipse cx="640" cy="790" rx="900" ry="200" fill="#1a0e07"/>
+    <ellipse cx="400" cy="720" rx="520" ry="60" fill="#6b3a18" opacity=".35" filter="url(#blur6)"/>
+    <g data-leaves="1"></g>
+    <rect width="1280" height="720" filter="url(#grain)" opacity=".08"/>
+    <ellipse cx="710" cy="700" rx="230" ry="20" fill="#050302" opacity=".6" filter="url(#blur6)"/>
+  </svg>
+  <h1 class="headline" data-text="peça certo" style="font-size:204px; top:256px;"></h1>
+  <svg class="hero" viewBox="0 0 1280 720" aria-label="Placa de casca entalhada com as quatro partes de um bom pedido ao Claude">
+    <defs>
+      <linearGradient id="barkG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a3222"/><stop offset=".5" stop-color="#3a271a"/><stop offset="1" stop-color="#251810"/></linearGradient>
+      <radialGradient id="peelG" cx="680" cy="520" r="230" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f2d4a6"/><stop offset=".7" stop-color="#e4bf8c"/><stop offset="1" stop-color="#cf9f6a"/></radialGradient>
+    </defs>
+    <clipPath id="peelClip"><path id="peelClipPath"/></clipPath>
+    <g filter="url(#drop)" transform="rotate(-4 700 545)">
+      <path id="slabBark" fill="url(#barkG)"/>
+      <path id="slabTex" fill="#000" opacity=".55" filter="url(#barkTex)"/>
+      <path id="slabPeel" fill="url(#peelG)"/>
+      <g clip-path="url(#peelClip)"><g id="slabGrain" fill="none" stroke="#c4935f" stroke-width="1.1" opacity=".5"></g></g>
+      <path id="slabLip" fill="none" stroke="#7a5a3e" stroke-width="2" opacity=".9"/>
+      <g id="especifico" font-family="Bricolage Grotesque, Helvetica Neue, Arial, sans-serif" font-size="21">
+        <g data-carve="0"><text x="556" y="494"><tspan font-weight="400">onde</tspan><tspan x="664" font-weight="700">aba Agendadas</tspan></text></g>
+        <g data-carve="0"><text x="556" y="536"><tspan font-weight="400">o quê</tspan><tspan x="664" font-weight="700">botão Adiar 1 dia</tspan></text></g>
+        <g data-carve="0"><text x="556" y="578"><tspan font-weight="400">não mexer</tspan><tspan x="664" font-weight="700">no resto</tspan></text></g>
+        <g data-carve="0"><text x="556" y="620"><tspan font-weight="400">devolver</tspan><tspan x="664" font-weight="700">arquivo inteiro</tspan></text></g>
+      </g>
+      <g id="vago" font-family="Bricolage Grotesque, Helvetica Neue, Arial, sans-serif">
+        <g data-carve="0"><text x="700" y="545" text-anchor="middle" font-size="30" font-weight="500" font-style="italic" transform="rotate(-5 700 545)">“melhora a aba</text></g>
+        <g data-carve="0"><text x="700" y="585" text-anchor="middle" font-size="30" font-weight="500" font-style="italic" transform="rotate(-5 700 585)">de agendadas”</text></g>
+      </g>
+      <path d="M842 668 c 26 -6 40 16 26 30 c -12 12 -32 2 -26 -12 c 4 -9 16 -9 18 0" fill="none" stroke="#e8c79a" stroke-width="4.5" stroke-linecap="round"/>
+    </g>
+  </svg>
+  <div class="ui">
+    <div class="pill" role="group" aria-label="Tipo de pedido">
+      <span class="ico" aria-hidden="true"><svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 1h14M1 6h14M1 11h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" data-mode="vago" aria-pressed="false">Vago</button>
+      <button type="button" data-mode="especifico" aria-pressed="true">Específico</button>
+    </div>
+    <div class="lede">
+      <p>O Claude escreve o código da ferramenta, mas só acerta o que enxerga. Mande sempre o index.html atual do repositório impacto-pos-projeto.</p>
+      <p class="hint"><i></i>Use ← → ou toque no selo para mudar de camada</p>
+    </div>
+    <button class="seal" type="button" aria-label="Próxima camada: anéis"></button>
+    <aside class="card" aria-live="polite">
+      <div class="top"><span class="tag" data-f="tag"><b>Casca</b> · Claude</span>
+        <button class="expand" type="button" aria-expanded="false" aria-label="Ver o modelo de pedido"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <h2 data-f="title">Um pedido, quatro partes</h2>
+      <p data-f="text">Onde fica, o que deve acontecer, o que não pode mudar e como você quer receber. Faltou uma, o Claude decide por você.</p>
+      <div class="rule"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#e86a33"/></svg><span data-f="rule">Peça o arquivo inteiro e a lista do que mudou.</span></div>
+      <div class="more">
+        <p class="tpl" id="tpl">Na ferramenta de CS, na [aba: Painel, Acompanhamento, Follow-ups…], [o que deve acontecer]. Não mude mais nada. Me devolva o index.html inteiro e uma lista do que alterou.</p>
+        <button class="copy" type="button">Copiar modelo</button>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ===================== CENA 2 · GITHUB ===================== -->
+<section class="scene s2" data-name="Anéis: GitHub" data-seal="baixe antes de editar • baixe antes •">
+  <svg class="bg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="s2sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a7682"/><stop offset=".45" stop-color="#2a4350"/><stop offset="1" stop-color="#0d181d"/></linearGradient>
+      <radialGradient id="s2sun" cx="660" cy="60" r="560" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f2efe0" stop-opacity=".8"/><stop offset=".35" stop-color="#cfe0e0" stop-opacity=".22"/><stop offset="1" stop-color="#cfe0e0" stop-opacity="0"/></radialGradient>
+      <linearGradient id="s2fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe0e0" stop-opacity="0"/><stop offset=".5" stop-color="#cfe0e0" stop-opacity=".22"/><stop offset="1" stop-color="#cfe0e0" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="1280" height="720" fill="url(#s2sky)"/>
+    <rect width="1280" height="720" fill="url(#s2sun)"/>
+    <g data-ridges="1"></g>
+    <g data-mist="1"></g>
+    <rect width="1280" height="720" filter="url(#grain)" opacity=".07"/>
+  </svg>
+  <h1 class="headline" data-text="cada anel" style="font-size:250px; top:240px;"></h1>
+  <svg class="hero" viewBox="0 0 1280 720" aria-label="Metade de um tronco gigante: cada anel é uma versão da ferramenta de CS salva no GitHub">
+    <defs>
+      <linearGradient id="s2bark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a1d15"/><stop offset=".5" stop-color="#4a3424"/><stop offset="1" stop-color="#22170f"/></linearGradient>
+    </defs>
+    <g filter="url(#drop)">
+      <g id="halfDisk"></g>
+      <path id="undoBand" fill="#0d181d" fill-opacity=".55" stroke="#f4f3ee" stroke-width="2" stroke-dasharray="6 8" fill-rule="evenodd"/>
+      <g id="pins"></g>
+    </g>
+  </svg>
+  <div class="ui">
+    <div class="pill" role="group" aria-label="Versão no ar">
+      <span class="ico" aria-hidden="true"><svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 1h14M1 6h14M1 11h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" data-mode="history" aria-pressed="true">Histórico</button>
+      <button type="button" data-mode="undo" aria-pressed="false">Voltar um anel</button>
+    </div>
+    <div class="lede" style="width:330px;">
+      <p>O GitHub guarda cada versão do index.html. Se algo quebrar, ninguém conserta no susto: volta-se um anel.</p>
+      <p class="hint"><i></i>Toque em um anel para ver a versão</p>
+    </div>
+    <div class="commit-tags"></div>
+    <button class="seal" type="button" aria-label="Próxima camada: cerne"></button>
+    <aside class="card" aria-live="polite">
+      <div class="top"><span class="tag" data-f="tag"><b>Anéis</b> · GitHub</span>
+        <button class="expand" type="button" aria-expanded="false" aria-label="Ver como voltar uma versão"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <h2 data-f="title">Cada commit, um anel</h2>
+      <p data-f="text">Toda mudança salva vira uma versão com autor, data e motivo. O anel de fora é o que está no ar.</p>
+      <div class="rule"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#e86a33"/></svg><span data-f="rule">A mensagem do commit diz onde mudou.</span></div>
+      <div class="more"><ol>
+        <li><span>1</span><div>No index.html do repositório, abra <b>History</b>.</div></li>
+        <li><span>2</span><div>Abra a última versão que <b>funcionava</b>.</div></li>
+        <li><span>3</span><div>Copie o conteúdo dela.</div></li>
+        <li><span>4</span><div>Cole no arquivo e faça um <b>commit novo</b>.</div></li>
+      </ol></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ===================== CENA 3 · FIREBASE ===================== -->
+<section class="scene s3" data-name="Cerne: Firebase" data-seal="backup .json antes • backup antes •">
+  <svg class="bg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="s3soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2718"/><stop offset=".5" stop-color="#22140c"/><stop offset="1" stop-color="#0c0604"/></linearGradient>
+      <linearGradient id="s3surf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fa060"/><stop offset=".6" stop-color="#3c5a30"/><stop offset="1" stop-color="#2a3a1e"/></linearGradient>
+      <radialGradient id="s3glow" cx="660" cy="520" r="420" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f0a25a" stop-opacity=".55"/><stop offset=".4" stop-color="#c26a2c" stop-opacity=".18"/><stop offset="1" stop-color="#c26a2c" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1280" height="720" fill="url(#s3soil)"/>
+    <g data-strata="1"></g>
+    <path d="M0 0 H1280 V64 C 1100 82, 900 58, 700 76 C 500 92, 300 60, 0 80 Z" fill="url(#s3surf)"/>
+    <path d="M0 80 C 300 60, 500 92, 700 76 C 900 58, 1100 82, 1280 64" fill="none" stroke="#1a110a" stroke-width="6" opacity=".7"/>
+    <rect id="coreGlow" width="1280" height="720" fill="url(#s3glowFx)"/>
+    <g data-roots="1"></g>
+    <g data-stones="1"></g>
+    <g id="veins" fill="none" stroke-linecap="round"></g>
+    <rect width="1280" height="720" filter="url(#grain)" opacity=".09"/>
+  </svg>
+  <h1 class="headline" data-text="o cerne"></h1>
+  <svg class="hero" viewBox="0 0 1280 720" aria-label="O cerne do tronco brilhando sob a terra, protegido por um anel de regras de acesso">
+    <defs>
+      <radialGradient id="coreG" cx="645" cy="505" r="140" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d98a4e"/><stop offset=".55" stop-color="#9a5634"/><stop offset="1" stop-color="#5e3019"/></radialGradient>
+      <radialGradient id="haloG" cx="660" cy="520" r="210" gradientUnits="userSpaceOnUse"><stop offset=".5" stop-color="#f0a25a" stop-opacity=".45"/><stop offset="1" stop-color="#f0a25a" stop-opacity="0"/></radialGradient>
+    </defs>
+    <circle cx="660" cy="520" r="210" fill="url(#haloG)"/>
+    <g filter="url(#drop)">
+      <path id="coreShape" fill="url(#coreG)"/>
+      <g id="coreLines" fill="none" stroke="#4e2614" stroke-width="1.3" opacity=".6"></g>
+      <circle cx="660" cy="520" r="4" fill="#2e1409"/>
+    </g>
+    <circle id="shell" cx="660" cy="520" r="162" fill="none" stroke="#f4f3ee" stroke-width="3" opacity=".9"/>
+    <g transform="translate(660 358)">
+      <circle r="20" fill="#f4f3ee"/>
+      <g id="lockClosed" fill="none" stroke="#1b1d1a" stroke-width="2.2" stroke-linecap="round"><rect x="-7" y="-2" width="14" height="10" rx="2" fill="#1b1d1a"/><path d="M-4.5 -2 v-3.5 a4.5 4.5 0 0 1 9 0 v3.5"/></g>
+      <g id="lockOpen" fill="none" stroke="#e86a33" stroke-width="2.2" stroke-linecap="round"><rect x="-7" y="-2" width="14" height="10" rx="2" fill="#e86a33" stroke="#e86a33"/><path d="M-4.5 -2 v-3.5 a4.5 4.5 0 0 1 9 -1"/></g>
+    </g>
+  </svg>
+  <div class="ui">
+    <div class="pill" role="group" aria-label="Regras do banco">
+      <span class="ico" aria-hidden="true"><svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 1h14M1 6h14M1 11h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" data-mode="closed" aria-pressed="true">Regras fechadas</button>
+      <button type="button" data-mode="open" aria-pressed="false">Abertas</button>
+    </div>
+    <span class="label node" style="left:238px; top:150px;"><i></i><b>Ciclos de NPS Impacto</b></span>
+    <span class="label node" style="left:940px; top:150px;"><i></i><b>Login Google</b></span>
+    <span class="label node" style="left:330px; top:480px;"><i></i><b>Projetos e coletas</b></span>
+    <div class="lede">
+      <p>Projetos, coletas, ciclos e login ficam no Firestore. A ferramenta lê e grava sozinha; o console é só para domínio e regras.</p>
+      <p class="hint"><i></i>Toque no selo para voltar à visão geral</p>
+    </div>
+    <button class="seal" type="button" aria-label="Voltar à visão geral"></button>
+    <aside class="card" aria-live="polite">
+      <div class="top"><span class="tag" data-f="tag"><b>Cerne</b> · Firebase</span>
+        <button class="expand" type="button" aria-expanded="false" aria-label="Ver o que fazer no console"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <h2 data-f="title">Dados fora do código</h2>
+      <p data-f="text">Trocar o index.html não apaga nota nenhuma. O console do Firebase apaga, e lá não existe Ctrl+Z.</p>
+      <div class="rule"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#e86a33"/></svg><span data-f="rule">Só e-mails @psjunior.com leem e escrevem.</span></div>
+      <div class="more"><ol>
+        <li><span>1</span><div>Clique em <b>Backup completo (.json)</b> em Configurações.</div></li>
+        <li><span>2</span><div>Abra o projeto <b>impacto-pos-projeto</b> no console.</div></li>
+        <li><span>3</span><div>Mexa só em <b>domínios autorizados</b> ou <b>regras</b>.</div></li>
+        <li><span>4</span><div>Nunca edite <b>projects</b> ou <b>settings</b> à mão.</div></li>
+      </ol></div>
+    </aside>
+  </div>
+</section>
+
+<!-- chrome fixo -->
+<div class="chrome">
+  <div class="emblem"><div class="mark" aria-hidden="true" style="font-size:18px">CS</div><div class="name">Ferramenta de CS<span id="sceneName">Visão geral</span></div></div>
+  <nav class="progress" aria-label="Camadas">
+    <button type="button" aria-label="Visão geral" aria-current="true"></button>
+    <button type="button" aria-label="Casca: Claude"></button>
+    <button type="button" aria-label="Anéis: GitHub"></button>
+    <button type="button" aria-label="Cerne: Firebase"></button>
+  </nav>
+  <a class="toolbtn" id="toolBtn" href="https://gutogbrenner.github.io/impacto-pos-projeto/#acomp" target="_blank" rel="noopener"><span id="toolLbl">Abrir a ferramenta</span><i aria-hidden="true">↗</i></a>
+</div>
+<div class="shade" id="shade" aria-hidden="true"></div><div class="wipe coral" id="wipeCoral" aria-hidden="true"></div><div class="wipe cream" id="wipeCream" aria-hidden="true"></div>
+<div class="rings" id="rings" aria-hidden="true"></div>
+
+<!-- filtros compartilhados -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="blur6" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blur2" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <radialGradient id="mistG"><stop offset="0" stop-color="#dfeceb" stop-opacity=".35"/><stop offset="1" stop-color="#dfeceb" stop-opacity="0"/></radialGradient>
+    <radialGradient id="s3glowFx" cx="660" cy="520" r="420" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f0a25a" stop-opacity=".55"/><stop offset=".4" stop-color="#c26a2c" stop-opacity=".18"/><stop offset="1" stop-color="#c26a2c" stop-opacity="0"/></radialGradient>
+    <filter id="blur18" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .95  0 0 0 0 .93  0 0 0 0 .88  0 0 0 .55 0"/></filter>
+    <filter id="barkTex"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.35" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 -.25"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="-14" dy="22" stdDeviation="18" flood-color="#030806" flood-opacity=".6"/></filter>
+  </defs>
+</svg>
+</div>
+</div>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const scenes = [...document.querySelectorAll('.scene')];
+  const NS = 'http://www.w3.org/2000/svg';
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for(const k in attrs) n.setAttribute(k, attrs[k]); if(parent) parent.appendChild(n); return n; };
+  function rng(seed){ return () => { seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }; }
+
+  /* ---------- escala ---------- */
+  let scale = 1;
+  function fit(){ scale = Math.min(window.innerWidth*0.96/1280, window.innerHeight*0.96/720); stage.style.transform = 'scale(' + scale + ')'; }
+  fit();
+
+  /* ---------- formas orgânicas ---------- */
+  function blob(cx, cy, rx, ry, seed, amp){
+    const r = rng(seed); const w = Array.from({length:5}, () => ({ f:2+Math.floor(r()*5), p:r()*6.28, a:(0.006+r()*0.012)*(amp||1) }));
+    return (s, k, dx) => {
+      let d = '';
+      for(let i=0;i<=96;i++){
+        const t = i/96*Math.PI*2; let v = 0; w.forEach((q,j) => v += q.a*Math.sin(q.f*t + q.p + (k||0)*0.35*j));
+        const m = 1 + v*(0.4 + s);
+        d += (i?'L':'M') + (cx + (dx||0) + Math.cos(t)*rx*s*m).toFixed(1) + ' ' + (cy + Math.sin(t)*ry*s*m).toFixed(1);
+      }
+      return d + 'Z';
+    };
+  }
+
+  /* ---------- fundos ---------- */
+  document.querySelectorAll('[data-trees]').forEach(g => {
+    const [n, wMin, wMax, seed] = g.dataset.trees.split(',').map(Number); const r = rng(seed);
+    for(let i=0;i<n;i++){ const x = r()*1280, w = wMin + r()*(wMax-wMin), l = (r()-.5)*20;
+      el('path', { d:`M${x} -10 C ${x+l} 200, ${x-l} 420, ${x+l*.5} 740 L ${x+l*.5+w} 740 C ${x+w-l} 420, ${x+w+l} 200, ${x+w} -10 Z`, opacity:(0.5+r()*0.5).toFixed(2) }, g); }
+  });
+  document.querySelectorAll('[data-dust]').forEach(g => {
+    const [x0,y0,w,h,n,seed] = g.dataset.dust.split(',').map(Number); const r = rng(seed);
+    for(let i=0;i<n;i++){ const x = x0+r()*w, y = y0+r()*h; const c = el('circle', { cx:x, cy:y, r:(0.6+r()*1.8).toFixed(2), opacity:(0.15+r()*0.5).toFixed(2) }, g);
+      if(!reduce) el('animate', { attributeName:'cy', values:`${y};${y-18-r()*30};${y}`, dur:(8+r()*10).toFixed(1)+'s', repeatCount:'indefinite' }, c); }
+  });
+  /* copa de outono */
+  document.querySelectorAll('[data-canopy]').forEach(g => {
+    const r = rng(5); const cols = ['#4a2610','#6b3515','#8a4519','#b35a1f','#3a1d0c'];
+    for(let i=0;i<70;i++){ const x = r()*1320-20, y = -40 + r()*170 + (x<300?60:0);
+      el('ellipse', { cx:x, cy:y, rx:30+r()*70, ry:18+r()*40, fill:cols[Math.floor(r()*cols.length)], opacity:(0.45+r()*0.45).toFixed(2) }, g); }
+  });
+  /* folhas caindo */
+  document.querySelectorAll('[data-leaves]').forEach(g => {
+    const r = rng(17); const cols = ['#e8873a','#c9561f','#f0b25c','#a8431a'];
+    for(let i=0;i<16;i++){ const x = r()*1280, y = r()*600, s = 0.6 + r()*0.9, dur = (9+r()*9).toFixed(1);
+      const leaf = el('g', { transform:`translate(${x} ${y})` }, g);
+      const inner = el('path', { d:'M0 -9 C 7 -6, 8 4, 0 10 C -8 4, -7 -6, 0 -9 Z', fill:cols[Math.floor(r()*4)], opacity:.85, transform:`scale(${s})` }, leaf);
+      if(!reduce){
+        el('animateTransform', { attributeName:'transform', type:'translate', values:`${x} ${y-60}; ${x+40} ${y+120}; ${x-10} ${y+300}`, dur:dur+'s', repeatCount:'indefinite' }, leaf);
+        el('animateTransform', { attributeName:'transform', type:'rotate', values:`0;160;320`, dur:(dur*0.7).toFixed(1)+'s', repeatCount:'indefinite', additive:'sum' }, inner);
+      }
+    }
+  });
+  /* serras de pinheiros */
+  document.querySelectorAll('[data-ridges]').forEach(g => {
+    const layers = [ {y:300, c:'#5f7f8a', h:60, o:.55}, {y:370, c:'#3f5f6b', h:80, o:.75}, {y:450, c:'#263f49', h:100, o:.9}, {y:540, c:'#13232a', h:120, o:1}, {y:640, c:'#0a1418', h:110, o:1} ];
+    layers.forEach((L, li) => {
+      const r = rng(31+li*7); let d = `M-20 720 L-20 ${L.y}`; let x = -20;
+      while(x < 1300){ const w = 14 + r()*26, hh = L.h*(0.35+r()*0.65), base = L.y + Math.sin(x/170+li)*22;
+        d += ` L${(x+w/2).toFixed(1)} ${(base-hh).toFixed(1)} L${(x+w).toFixed(1)} ${base.toFixed(1)}`; x += w*0.8; }
+      d += ' L1300 720 Z';
+      el('path', { d, fill:L.c, opacity:L.o }, g);
+      if(li < 4) el('rect', { x:0, y:L.y-30, width:1280, height:90, fill:'url(#s2fog)' }, g);
+    });
+  });
+  document.querySelectorAll('[data-mist]').forEach(g => {
+    const r = rng(77);
+    for(let i=0;i<6;i++){ const e = el('ellipse', { cx:r()*1280, cy:300+r()*300, rx:260+r()*200, ry:40+r()*30, fill:'url(#mistG)', opacity:(0.5+r()*0.4).toFixed(2) }, g);
+      if(!reduce) el('animateTransform', { attributeName:'transform', type:'translate', values:`0 0; ${60+r()*60} 0; 0 0`, dur:(30+r()*20).toFixed(0)+'s', repeatCount:'indefinite' }, e); }
+  });
+  /* subsolo */
+  document.querySelectorAll('[data-strata]').forEach(g => {
+    const r = rng(3); const cols = ['#4a2f1d','#2f1d11','#3a2416','#1f130b'];
+    for(let i=0;i<7;i++){ const y = 120 + i*90 + r()*30; let d = `M-10 ${y}`;
+      for(let x=0;x<=1300;x+=130) d += ` Q ${x+65} ${(y + (r()-.5)*36).toFixed(1)} ${x+130} ${(y + (r()-.5)*20).toFixed(1)}`;
+      el('path', { d: d + ' L1300 740 L-10 740 Z', fill:cols[i%4], opacity:.35 }, g); }
+  });
+  document.querySelectorAll('[data-roots]').forEach(g => {
+    const r = rng(9);
+    for(let i=0;i<14;i++){ let x = r()*1280, y = 70; let d = `M${x.toFixed(1)} ${y}`; const steps = 4 + Math.floor(r()*4);
+      for(let s=0;s<steps;s++){ const nx = x + (r()-.5)*180, ny = y + 60 + r()*90; d += ` Q ${(x+(r()-.5)*120).toFixed(1)} ${((y+ny)/2).toFixed(1)} ${nx.toFixed(1)} ${ny.toFixed(1)}`; x = nx; y = ny; }
+      el('path', { d, fill:'none', stroke:'#160d07', 'stroke-width':(3+r()*9).toFixed(1), 'stroke-linecap':'round', opacity:(0.6+r()*0.4).toFixed(2) }, g); }
+  });
+  document.querySelectorAll('[data-stones]').forEach(g => {
+    const r = rng(21);
+    for(let i=0;i<22;i++){ const x = r()*1280, y = 150 + r()*560, rx = 6+r()*22, ry = rx*(0.5+r()*0.3);
+      el('ellipse', { cx:x, cy:y, rx, ry, fill: r()>.5 ? '#5a4a3e' : '#46382d', opacity:.8 }, g);
+      el('ellipse', { cx:x-rx*0.25, cy:y-ry*0.35, rx:rx*0.45, ry:ry*0.3, fill:'#8a7868', opacity:.35 }, g); }
+  });
+  /* veias de dados até os nós */
+  (function(){
+    const g = document.getElementById('veins');
+    const targets = [[300,165],[1000,165],[400,494]];
+    targets.forEach(([tx,ty], i) => {
+      const d = `M660 520 C ${660+(tx-660)*0.2} ${520-(i===2?-40:140)}, ${tx+(660-tx)*0.35} ${ty+60}, ${tx} ${ty}`;
+      el('path', { d, stroke:'#24150c', 'stroke-width':14, opacity:.9 }, g);
+      el('path', { d, stroke:'#f0a25a', 'stroke-width':3, opacity:.85, class:'flow-vein' }, g);
+    });
+  })();
+
+  /* ---------- cena 0: tronco ---------- */
+  (function(){
+    const R = blob(640, 528, 130, 150, 7);
+    const $ = id => document.getElementById(id);
+    const outer = R(1,0), inner = R(0.9,0.5);
+    $('edgeShape').setAttribute('d', R(1,0,34) + outer); $('edgeTex').setAttribute('d', R(1,0,34));
+    $('barkRing').setAttribute('d', outer + ' ' + inner); $('barkLip').setAttribute('d', inner); $('woodDisk').setAttribute('d', inner);
+    for(let i=1;i<=13;i++){ const s = 0.24 + i*0.051; if(s > 0.88) break;
+      el('path', { d:R(s,i), 'stroke-width':(0.9+(i%3)*0.55).toFixed(2), opacity:(0.45+(i%2)*0.25).toFixed(2) }, $('ringLines')); }
+    [[-0.5,.55,.85],[2.4,.4,.8],[1.2,.62,.86]].forEach(([a,r0,r1]) => {
+      const x0 = 640+Math.cos(a)*130*r0, y0 = 528+Math.sin(a)*150*r0, x1 = 640+Math.cos(a+.04)*130*r1, y1 = 528+Math.sin(a+.04)*150*r1;
+      el('path', { d:`M${x0} ${y0} Q ${(x0+x1)/2+4} ${(y0+y1)/2-3} ${x1} ${y1}` }, $('cracks')); });
+    $('heartShape').setAttribute('d', R(0.26,3));
+    [0.09,0.16,0.21].forEach((s,i) => el('path', { d:R(s,9+i) }, $('heartLines')));
+  })();
+
+  /* ---------- cena 1: placa entalhada ---------- */
+  (function(){
+    const B = blob(700, 545, 205, 150, 13, .9), P = blob(700, 547, 174, 122, 19, .8);
+    document.getElementById('slabBark').setAttribute('d', B(1,0));
+    document.getElementById('slabTex').setAttribute('d', B(1,0));
+    ['slabPeel','slabLip','peelClipPath'].forEach(id => document.getElementById(id).setAttribute('d', P(1,0)));
+    const gr = document.getElementById('slabGrain');
+    for(let i=0;i<10;i++){ const y = 432 + i*25; el('path', { d:`M510 ${y} C 600 ${y-9+(i%3)*6}, 790 ${y+11}, 890 ${y-4}` }, gr); }
+    /* entalhe: brilho embaixo, sulco escuro em cima */
+    document.querySelectorAll('[data-carve]').forEach(g => {
+      const t = g.querySelector('text');
+      const hi = t.cloneNode(true); hi.setAttribute('fill', '#fff1d6'); hi.setAttribute('opacity', '.7'); hi.setAttribute('transform', (t.getAttribute('transform')||'') + ' translate(1 1.6)');
+      t.setAttribute('fill', '#6e4320'); g.insertBefore(hi, t);
+    });
+  })();
+
+  /* ---------- cena 2: meio tronco ---------- */
+  const commits = [
+    { r:360, a:105, side:'right', msg:'Aviso ao GP', text:'Projeto vermelho abre o aviso pronto ao GP e registra quem avisou.' },
+    { r:295, a:70,  side:'left',  msg:'Painel de metas', text:'NPS, CSAT e taxa de coleta por semestre e squad.' },
+    { r:230, a:128, side:'left',  msg:'Datas automáticas', text:'Coletas sem data ganham previsão pelo kick-off e término.' },
+    { r:165, a:62,  side:'left',  msg:'Primeira versão', text:'Acompanhamento e régua de coletas funcionando pela primeira vez.' }
+  ];
+  (function(){
+    const g = document.getElementById('halfDisk'); const CX = 760, CY = 790;
+    const B = blob(CX, CY, 400, 400, 61, .5); const R = (rr, k) => B(rr/400, k);
+    el('path', { d:R(400,0), fill:'url(#s2bark)' }, g);
+    el('path', { d:R(400,0), fill:'#000', opacity:.45, filter:'url(#barkTex)' }, g);
+    for(let rr=376; rr>8; rr-=12){
+      const shade = Math.floor((376-rr)/12) % 2 ? '#e4c094' : '#d8ad7a';
+      el('path', { d:R(rr, rr/30), fill: rr>370 ? '#c99a66' : shade }, g);
+    }
+    el('path', { d:R(378,0), fill:'none', stroke:'#7a5a3e', 'stroke-width':2.5 }, g);
+    commits.forEach((c,i) => el('path', { d:R(c.r, i+2), fill:'none', stroke:'#8b5a2e', 'stroke-width':3.2, opacity:.85 }, g));
+    el('path', { d:R(40,0), fill:'#8a4a2c' }, g);
+    const ub = document.getElementById('undoBand'); ub.setAttribute('d', R(377,0) + ' ' + R(328,1));
+
+    const pins = document.getElementById('pins'); const tags = document.querySelector('.s2 .commit-tags');
+    commits.forEach((c, i) => {
+      const rad = c.a*Math.PI/180, x = CX + Math.cos(rad)*c.r, y = CY - Math.sin(rad)*c.r; c.x = x; c.y = y;
+      const p = el('g', { class:'pin', tabindex:0, role:'button', 'aria-label':'Versão: ' + c.msg, 'data-i':i }, pins);
+      c.halo = el('circle', { cx:x, cy:y, r:0, fill:'#e86a33', opacity:.35 }, p);
+      c.dot = el('circle', { cx:x, cy:y, r:8, fill:'#f4f3ee', stroke:'#1b1d1a', 'stroke-width':3 }, p);
+      const t = document.createElement('span'); t.className = 'label commit'; t.dataset.i = i;
+      t.innerHTML = '<i style="background:#f4f3ee"></i>' + c.msg; tags.appendChild(t); c.tag = t;
+      t.style.top = (y - 15) + 'px';
+      if(c.side === 'right') t.style.left = (x + 16) + 'px'; else { t.style.right = (1280 - x + 16) + 'px'; }
+    });
+  })();
+
+  /* ---------- cena 3: cerne ---------- */
+  (function(){
+    const R = blob(660, 520, 128, 128, 88, .45);
+    document.getElementById('coreShape').setAttribute('d', R(1,0));
+    const g = document.getElementById('coreLines');
+    for(let i=1;i<8;i++) el('path', { d:R(0.12*i, i) }, g);
+  })();
+
+  /* ---------- selos ---------- */
+  scenes.forEach((s, i) => {
+    const btn = s.querySelector('.seal');
+    btn.innerHTML = `<svg viewBox="0 0 118 118" aria-hidden="true"><defs><path id="circ${i}" d="M59,59 m-41,0 a41,41 0 1,1 82,0 a41,41 0 1,1 -82,0"/></defs>
+      <path d="M59 3 C 88 2, 116 24, 115 58 C 116 90, 92 116, 59 115 C 26 116, 2 92, 3 58 C 2 26, 28 4, 59 3 Z" fill="#e86a33"/>
+      <g class="ring-text"><text font-size="11" font-weight="700" fill="#1b1d1a"><textPath href="#circ${i}" textLength="250" lengthAdjust="spacing">${s.dataset.seal}</textPath></text></g>
+      <circle cx="59" cy="59" r="22" fill="#1b1d1a"/>
+      ${i === scenes.length-1
+        ? '<path d="M66 59H52m6-7l-7 7 7 7" stroke="#f4f3ee" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+        : '<path d="M52 59h14m-6-7l7 7-7 7" stroke="#f4f3ee" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'}
+    </svg>`;
+    btn.addEventListener('click', () => { const o = sealCenter(s); go(i === scenes.length-1 ? 0 : i+1, o, 1); });
+  });
+
+  /* ---------- manchetes em letras ---------- */
+  scenes.forEach(s => {
+    const h = s.querySelector('.headline'); const txt = h.dataset.text; h.setAttribute('aria-label', txt + '.');
+    h.innerHTML = [...txt].map(c => `<span class="ch" aria-hidden="true">${c}</span>`).join('') + '<span class="ghost" aria-hidden="true">.</span><span class="bl" style="display:inline-block;width:0;height:0"></span>';
+  });
+  function toStage(rect){ const st = stage.getBoundingClientRect(); return { x:(rect.left - st.left)/scale, y:(rect.top - st.top)/scale, w:rect.width/scale, h:rect.height/scale }; }
+  function placeSeal(s){
+    const g = toStage(s.querySelector('.ghost').getBoundingClientRect()), b = toStage(s.querySelector('.bl').getBoundingClientRect());
+    const seal = s.querySelector('.seal'); seal.style.left = (g.x + 2) + 'px'; seal.style.top = (b.y - 100) + 'px';
+  }
+  function sealCenter(s){ const r = toStage(s.querySelector('.seal').getBoundingClientRect()); return { x:r.x + r.w/2, y:r.y + r.h/2 }; }
+  function placeAll(){ scenes.forEach(s => { const v = s.style.visibility; s.style.visibility = 'hidden'; s.classList.add('measuring'); placeSeal(s); s.style.visibility = v; }); }
+  placeAll();
+
+  /* ---------- otimização: fundo estático vira bitmap; só o que se move fica em SVG ---------- */
+  const shared = document.querySelector('svg[width="0"] defs');
+  scenes.forEach(s => {
+    const bg = s.querySelector('svg.bg'); if(!bg) return;
+    const fx = el('svg', { class:'fx', viewBox:'0 0 1280 720', preserveAspectRatio:'xMidYMid slice', 'aria-hidden':'true' });
+    bg.querySelectorAll('[data-dust], [data-leaves], [data-mist], #veins, #coreGlow').forEach(n => fx.appendChild(n));
+    if(fx.childNodes.length) bg.after(fx);
+  });
+  function playFx(s, on){ const f = s.querySelector('svg.fx'); if(f && f.pauseAnimations){ on ? f.unpauseAnimations() : f.pauseAnimations(); } }
+  scenes.forEach((s, i) => playFx(s, s.classList.contains('is-active')));
+  async function bake(s){
+    const svg = s.querySelector('svg.bg'); if(!svg) return;
+    try{
+      const c = svg.cloneNode(true);
+      c.setAttribute('xmlns', NS); c.setAttribute('width', 1280); c.setAttribute('height', 720);
+      c.insertBefore(shared.cloneNode(true), c.firstChild);
+      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type:'image/svg+xml' }));
+      const img = new Image(); img.src = url; await img.decode();
+      const k = Math.min(1.5, Math.max(1, (window.devicePixelRatio || 1) * scale));
+      const cv = document.createElement('canvas'); cv.width = Math.round(1280*k); cv.height = Math.round(720*k); cv.className = 'bg'; cv.setAttribute('aria-hidden', 'true');
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      svg.replaceWith(cv);
+    } catch(e){ /* se falhar, o SVG original continua */ }
+  }
+  /* a cena visível primeiro, as outras depois, sem travar o início */
+  const order = [...scenes].sort((a, b) => b.classList.contains('is-active') - a.classList.contains('is-active'));
+  (async () => { for(const s of order){ await bake(s); await new Promise(r => (window.requestIdleCallback || setTimeout)(r)); } })();
+  if(document.fonts) document.fonts.ready.then(placeAll);
+  window.addEventListener('resize', () => { fit(); placeAll(); });
+
+  /* ---------- cards ---------- */
+  scenes.forEach(s => {
+    const card = s.querySelector('.card'), ex = card.querySelector('.expand');
+    ex.addEventListener('click', () => { const o = !card.classList.contains('open'); card.classList.toggle('open', o); ex.setAttribute('aria-expanded', String(o)); });
+  });
+  function setCard(s, c){ const card = s.querySelector('.card'); for(const k in c){ const n = card.querySelector('[data-f="'+k+'"]'); if(n) n.innerHTML = c[k]; } }
+  function pills(s, handler){
+    const bs = s.querySelectorAll('.pill button[data-mode]');
+    bs.forEach(b => b.addEventListener('click', () => { bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); handler(b.dataset.mode); }));
+  }
+
+  /* cena 0 */
+  const s0 = scenes[0]; const segs = s0.querySelectorAll('.seg');
+  const s0c = {
+    1: { tag:'<b>Casca</b> · Claude', title:'Onde você mexe', text:'O código do index.html. Diga o que mudar, onde, e o que não pode mudar. Peça o arquivo inteiro de volta.', rule:'Desligue a automação antes de testar.' },
+    2: { tag:'<b>Anéis</b> · GitHub', title:'Cada mudança, um anel', text:'Todo commit guarda uma versão com autor, data e motivo. Se algo quebrar, você volta para o anel anterior.', rule:'Baixe sempre a versão atual antes de começar.' },
+    3: { tag:'<b>Cerne</b> · Firebase', title:'O que não se toca', text:'Projetos, coletas e ciclos de NPS Impacto moram aqui. Trocar o código não apaga dados. Mexer no console pode apagar.', rule:'Faça o backup .json antes de abrir o console.' }
+  };
+  segs.forEach(sg => {
+    const k = sg.dataset.go;
+    const preview = () => { setCard(s0, s0c[k]); segs.forEach(x => x.classList.toggle('dim', x !== sg)); };
+    sg.addEventListener('mouseenter', preview); sg.addEventListener('focus', preview);
+    sg.addEventListener('mouseleave', () => segs.forEach(x => x.classList.remove('dim')));
+    sg.addEventListener('click', e => go(+k, { x:e.clientX ? (e.clientX - stage.getBoundingClientRect().left)/scale : 650, y:e.clientY ? (e.clientY - stage.getBoundingClientRect().top)/scale : 528 }, 1));
+    sg.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(+k, { x:650, y:528 }, 1); } });
+  });
+  pills(s0, m => s0.classList.toggle('exploded', m === 'exploded'));
+
+  /* cena 1 */
+  const s1 = scenes[1];
+  pills(s1, m => {
+    s1.classList.toggle('is-vago', m === 'vago');
+    setCard(s1, m === 'vago'
+      ? { title:'Pedido vago, código vago', text:'Sem dizer onde e o que não mexer, o Claude decide sozinho o que é “melhorar” e pode quebrar o que funcionava.', rule:'Reescreva com as quatro partes antes de enviar.' }
+      : { title:'Um pedido, quatro partes', text:'Onde fica, o que deve acontecer, o que não pode mudar e como você quer receber. Faltou uma, o Claude decide por você.', rule:'Peça o arquivo inteiro e a lista do que mudou.' });
+  });
+  s1.querySelector('.copy').addEventListener('click', e => {
+    const t = document.getElementById('tpl').textContent;
+    const done = () => { e.target.textContent = 'Modelo copiado'; setTimeout(() => e.target.textContent = 'Copiar modelo', 1800); };
+    if(navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done();
+  });
+
+  /* cena 2 */
+  const s2 = scenes[2]; let live = 0;
+  function renderCommits(sel){
+    commits.forEach((c, i) => {
+      const isLive = i === live, gone = i < live;
+      c.dot.setAttribute('fill', isLive ? '#e86a33' : (gone ? '#6b7a80' : '#f4f3ee'));
+      c.halo.setAttribute('r', isLive ? 18 : 0);
+      c.tag.classList.toggle('on', isLive); c.tag.classList.toggle('gone', gone);
+    });
+    const c = commits[sel ?? live];
+    setCard(s2, { tag: (sel ?? live) === live ? '<b>No ar</b> · GitHub' : '<b>Anel antigo</b> · GitHub', title: c.msg, text: c.text,
+      rule: live > 0 ? 'Voltar é um commit novo: a versão de cima continua guardada.' : 'A mensagem do commit diz onde mudou.' });
+  }
+  pills(s2, m => { live = m === 'undo' ? 1 : 0; s2.classList.toggle('undone', live === 1); renderCommits(); });
+  s2.querySelectorAll('.pin, .label.commit').forEach(n => {
+    const i = +n.dataset.i; const act = () => renderCommits(i);
+    n.addEventListener('click', act); n.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); act(); } });
+  });
+  renderCommits();
+
+  /* cena 3 */
+  const s3 = scenes[3];
+  pills(s3, m => {
+    s3.classList.toggle('open-rules', m === 'open');
+    setCard(s3, m === 'open'
+      ? { title:'Cerne exposto', text:'Com regras abertas, qualquer pessoa com o endereço do banco lê e apaga o NPS e os contatos dos clientes. A configuração no index.html é pública; quem protege são as regras.', rule:'Regras abertas nunca, nem “só para testar”.' }
+      : { title:'Dados fora do código', text:'Trocar o index.html não apaga nota nenhuma. O console do Firebase apaga, e lá não existe Ctrl+Z.', rule:'Só e-mails @psjunior.com leem e escrevem.' });
+    s3.querySelector('.rule').classList.toggle('warn', m === 'open');
+  });
+
+  /* ---------- transição: anel de crescimento ---------- */
+  let cur = 0, busy = false; const entry = [null, null, null, null];
+  const nameEl = document.getElementById('sceneName'); const prog = [...document.querySelectorAll('.progress button')];
+  const TOOL = 'https://gutogbrenner.github.io/impacto-pos-projeto/', toolLinks = [[TOOL+'#acomp','Abrir a ferramenta'],[TOOL+'#acomp','Abrir o Acompanhamento'],['https://github.com/gutogbrenner/impacto-pos-projeto/commits/main/index.html','Abrir as versões no GitHub'],[TOOL+'#config','Abrir Configurações']];
+  function chrome(i){ nameEl.textContent = scenes[i].dataset.name; prog.forEach((b,j) => b.setAttribute('aria-current', String(j === i))); const tb = document.getElementById('toolBtn'); if(tb){ tb.href = toolLinks[i][0]; document.getElementById('toolLbl').textContent = toolLinks[i][1]; } }
+  function ringsBurst(o, inward){
+    const box = document.getElementById('rings'); box.innerHTML = '';
+    const list = [0, 1, 2].map(k => { const sp = document.createElement('span'); if(k === 1) sp.className = 'c'; sp.style.left = o.x+'px'; sp.style.top = o.y+'px'; box.appendChild(sp); return sp; });
+    list.forEach((sp, k) => sp.animate(
+      inward ? [{ transform:'scale(2.8)', opacity:0 }, { transform:'scale(1.6)', opacity:.9, offset:.4 }, { transform:'scale(0)', opacity:0 }]
+             : [{ transform:'scale(0)', opacity:1 }, { transform:'scale(1.5)', opacity:.9, offset:.6 }, { transform:'scale(2.8)', opacity:0 }],
+      { duration:1150, delay:k*90, easing:'cubic-bezier(.7,0,.2,1)', fill:'both' }).finished.then(() => sp.remove()));
+  }
+  function enter(s){
+    if(reduce) return;
+    s.querySelectorAll('.headline .ch').forEach((c, k) => c.animate(
+      [{ transform:'translateY(55%) rotate(6deg)', opacity:0 }, { transform:'none', opacity:1 }],
+      { duration:700, delay:520 + k*45, easing:'cubic-bezier(.2,.8,.2,1)', fill:'both' }));
+    (s.querySelector('canvas.hero3d') || s.querySelector('svg.hero')).animate([{ transform:'translateY(60px) scale(.94)', opacity:0 }, { transform:'none', opacity:1 }], { duration:900, delay:640, easing:'cubic-bezier(.2,.8,.2,1)', fill:'both' });
+    const ui = [...s.querySelectorAll('.pill, .card, .lede, .seal, .label.node, .commit-tags')];
+    ui.forEach((n, k) => n.animate([{ transform:'translateY(18px)', opacity:0 }, { transform:'none', opacity:1 }], { duration:600, delay:900 + k*60, easing:'cubic-bezier(.2,.8,.2,1)', fill:'both' }));
+  }
+  const wC = document.getElementById('wipeCoral'), wK = document.getElementById('wipeCream'), shade = document.getElementById('shade');
+  /* íris composta: um círculo escalado com a cena dentro em contra-escala (só transform, roda na GPU) */
+  const A = 0.02, N = 48;
+  const irisKF = (() => { const out = [], inn = [];
+    for(let i=0;i<=N;i++){ const k = A*Math.pow(1/A, i/N), off = (k - A)/(1 - A);
+      out.push({ offset:off, transform:`scale(${k})` }); inn.push({ offset:off, transform:`scale(${1/k})` }); }
+    return { out, inn };
+  })();
+  const rev = kf => kf.slice().reverse().map(f => ({ ...f, offset:1 - f.offset }));
+  const chromeEl = document.querySelector('.chrome');
+  function circle(node, o, z){
+    node.style.left = (o.x - 1200) + 'px'; node.style.top = (o.y - 1200) + 'px'; node.style.zIndex = z; node.style.visibility = 'visible';
+  }
+  function iris(scene, o, z){
+    const ir = document.createElement('div'); ir.className = 'iris'; circle(ir, o, z);
+    stage.insertBefore(ir, chromeEl); ir.appendChild(scene);
+    scene.style.left = (1200 - o.x) + 'px'; scene.style.top = (1200 - o.y) + 'px'; scene.style.transformOrigin = `${o.x}px ${o.y}px`;
+    return ir;
+  }
+  let irisEl = null;
+  function go(to, origin, dir){
+    if(busy || to === cur) return;
+    const from = scenes[cur], next = scenes[to];
+    dir = dir || (to > cur ? 1 : -1);
+    const o = origin || sealCenter(from);
+    if(reduce){ from.classList.remove('is-active'); next.classList.add('is-active'); cur = to; chrome(to); return; }
+    busy = true; stage.classList.add('moving'); playFx(next, true);
+    const D = 1150, E = 'cubic-bezier(.76,0,.24,1)', step = 110;
+    next.classList.add('is-active'); placeSeal(next);
+    let last;
+    if(dir > 0){
+      entry[to] = o;
+      from.style.zIndex = 1; from.style.transformOrigin = `${o.x}px ${o.y}px`;
+      from.querySelector('.seal').animate([{ transform:'scale(1)' }, { transform:'scale(1.9) rotate(-40deg)', opacity:0 }], { duration:420, easing:'cubic-bezier(.5,0,.2,1)', fill:'both' });
+      from.animate([{ transform:'scale(1)' }, { transform:'scale(1.4)' }], { duration:D+2*step, easing:E, fill:'both' });
+      shade.style.zIndex = 2; shade.style.visibility = 'visible';
+      shade.animate([{ opacity:0 }, { opacity:.7 }], { duration:D, easing:E, fill:'both' });
+      circle(wC, o, 3); circle(wK, o, 4);
+      irisEl = iris(next, o, 5);
+      [wC, wK, irisEl].forEach((n, k) => { last = n.animate(irisKF.out, { duration:D, delay:k*step, easing:E, fill:'both' }); });
+      next.animate(irisKF.inn, { duration:D, delay:2*step, easing:E, fill:'both' });
+      ringsBurst(o, false);
+    } else {
+      const back = entry[cur] || o;
+      next.style.zIndex = 1; next.style.transformOrigin = `${back.x}px ${back.y}px`;
+      next.animate([{ transform:'scale(1.4)' }, { transform:'scale(1)' }], { duration:D+2*step, easing:E, fill:'both' });
+      shade.style.zIndex = 2; shade.style.visibility = 'visible';
+      shade.animate([{ opacity:.7 }, { opacity:0 }], { duration:D+2*step, easing:E, fill:'both' });
+      circle(wC, back, 3); circle(wK, back, 4);
+      irisEl = iris(from, back, 5);
+      [irisEl, wK, wC].forEach((n, k) => { last = n.animate(rev(irisKF.out), { duration:D, delay:k*step, easing:E, fill:'both' }); });
+      from.animate(rev(irisKF.inn), { duration:D, easing:E, fill:'both' });
+      ringsBurst(back, true);
+    }
+    enter(next);
+    last.finished.then(() => done(from, next));
+    cur = to; chrome(to);
+  }
+  function done(from, next){
+    from.classList.remove('is-active');
+    [from, next].forEach(sc => {
+      if(sc.parentNode !== stage) stage.insertBefore(sc, scenes.slice(scenes.indexOf(sc) + 1).find(x => x.parentNode === stage) || document.getElementById('shade'));
+      sc.getAnimations().forEach(a => a.cancel());
+      ['zIndex','transformOrigin','left','top'].forEach(k => sc.style[k] = '');
+      const se = sc.querySelector('.seal'); se.getAnimations().forEach(a => a.cancel());
+    });
+    if(irisEl){ irisEl.remove(); irisEl = null; }
+    [wC, wK, shade].forEach(w => { w.getAnimations().forEach(a => a.cancel()); w.style.visibility = 'hidden'; w.style.zIndex = ''; });
+    playFx(from, false); stage.classList.remove('moving');
+    busy = false;
+  }
+  window.CRM = { go, setCard, s0c, scenes, stage, get scale(){ return scale; }, get busy(){ return busy; } };
+  prog.forEach((b, i) => b.addEventListener('click', () => go(i)));
+  window.addEventListener('keydown', e => {
+    if(e.target.closest && e.target.closest('button, [role="button"]') && (e.key === ' ' || e.key === 'Enter')) return;
+    if(e.key === 'ArrowRight' || e.key === 'PageDown') go(Math.min(cur+1, scenes.length-1));
+    if(e.key === 'ArrowLeft' || e.key === 'PageUp') go(Math.max(cur-1, 0));
+  });
+  /* abrir direto numa cena: #casca #aneis #cerne */
+  const map = { '#casca':1, '#aneis':2, '#cerne':3 };
+  if(map[location.hash]){ scenes[0].classList.remove('is-active'); scenes[map[location.hash]].classList.add('is-active'); cur = map[location.hash]; chrome(cur); }
+})();
+</script>
+
+<!-- ===================== 3D (Three.js r128) ===================== -->
+<script>
+(function(){
+  /* carrega o Three.js; se falhar ou demorar, a página segue com as ilustrações 2D */
+  const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  s.async = true;
+  let gave = false;
+  const timer = setTimeout(() => { gave = true; }, 8000);
+  s.onload = () => { clearTimeout(timer); if(gave || !window.THREE) return;
+    const ready = document.fonts ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]) : Promise.resolve();
+    ready.then(() => { try{ init3D(); } catch(e){ console.warn('3D desativado:', e); } }); };
+  s.onerror = () => clearTimeout(timer);
+  document.head.appendChild(s);
+
+  function init3D(){
+    const T = THREE, CRM = window.CRM; if(!CRM) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const U = 720 / (2*10*Math.tan(15*Math.PI/180));             /* px por unidade no plano z=0 */
+    const P = (x, y, z) => new T.Vector3((x-640)/U, (360-y)/U, z||0);
+    const rng = seed => () => { seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; };
+    const FONT = '"Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif';
+
+    /* ---------- utilidades de forma ---------- */
+    function waves(seed, amp){ const r = rng(seed); return Array.from({length:5}, () => ({ f:2+Math.floor(r()*5), p:r()*6.28, a:(0.006+r()*0.012)*amp })); }
+    function wob(w, t){ let v = 0; w.forEach(q => v += q.a*Math.sin(q.f*t + q.p)); return v; }
+    function contour(rx, ry, seed, amp, n, superN){
+      const w = waves(seed, amp), pts = [];
+      for(let i=0;i<(n||128);i++){ const t = i/(n||128)*Math.PI*2, m = 1 + wob(w, t)*1.4;
+        let c = Math.cos(t), sn = Math.sin(t);
+        if(superN){ c = Math.sign(c)*Math.pow(Math.abs(c), 2/superN); sn = Math.sign(sn)*Math.pow(Math.abs(sn), 2/superN); }
+        pts.push(new T.Vector2(c*rx*m, sn*ry*m)); }
+      return pts;
+    }
+    const shapeOf = pts => new T.Shape(pts);
+    function extrude(shape, depth, bevel, segs){
+      const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled:true, bevelThickness:bevel, bevelSize:bevel*0.8, bevelSegments:segs||3, curveSegments:24, steps:1 });
+      g.translate(0, 0, -depth/2); return g;
+    }
+    function tex(w, h, draw, srgb){
+      const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+      const t = new T.CanvasTexture(c); t.anisotropy = 4; if(srgb) t.encoding = T.sRGBEncoding; return t;
+    }
+    function fitUV(t, hx, hy){ t.repeat.set(1/(2*hx), 1/(2*hy)); t.offset.set(.5, .5); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t; }
+
+    /* ---------- texturas procedurais ---------- */
+    function ringPair(o){
+      /* o: { seed, n, heart, emph:[frações], cracks, bark } — desenha anéis em [-1,1] */
+      const draw = (ctx, W, H, bump) => {
+        const r = rng(o.seed), cx = W/2, cy = H/2, R = W/2;
+        if(bump){ ctx.fillStyle = '#c8c8c8'; ctx.fillRect(0,0,W,H); }
+        else { const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R); g.addColorStop(0, o.c0 || '#f1d3a4'); g.addColorStop(.75, o.c1 || '#e2bd8f'); g.addColorStop(1, o.c2 || '#c9975f'); ctx.fillStyle = g; ctx.fillRect(0,0,W,H); }
+        const ring = (f, k) => { ctx.beginPath(); for(let i=0;i<=180;i++){ const t = i/180*Math.PI*2, m = 1 + 0.012*Math.sin(t*3 + k) + 0.008*Math.sin(t*7 + k*2);
+          const x = cx + Math.cos(t)*R*f*m, y = cy + Math.sin(t)*R*f*m; i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); } ctx.closePath(); };
+        /* veios finos */
+        for(let i=0;i<o.n;i++){ const f = 0.06 + (i/o.n)*0.9; ring(f, i*1.7);
+          ctx.lineWidth = (0.8 + r()*2.2) * W/1024; ctx.strokeStyle = bump ? 'rgba(60,60,60,.55)' : `rgba(150,96,48,${0.25 + r()*0.35})`; ctx.stroke(); }
+        (o.emph || []).forEach((f, k) => { ring(f, 40 + k); ctx.lineWidth = 5*W/1024; ctx.strokeStyle = bump ? 'rgba(20,20,20,.9)' : 'rgba(120,72,34,.95)'; ctx.stroke(); });
+        if(o.heart){ ring(o.heart, 3); if(bump){ ctx.fillStyle = '#d8d8d8'; } else { const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R*o.heart); g.addColorStop(0, '#a65d36'); g.addColorStop(1, '#6e3a22'); ctx.fillStyle = g; } ctx.fill();
+          for(let i=1;i<4;i++){ ring(o.heart*i/4, 9+i); ctx.lineWidth = 1.5*W/1024; ctx.strokeStyle = bump ? 'rgba(60,60,60,.6)' : 'rgba(60,26,12,.6)'; ctx.stroke(); } }
+        if(o.cracks){ ctx.lineCap = 'round'; for(let i=0;i<5;i++){ const a = r()*6.28, r0 = .35 + r()*.2, r1 = r0 + .25 + r()*.2;
+          ctx.beginPath(); ctx.moveTo(cx + Math.cos(a)*R*r0, cy + Math.sin(a)*R*r0); ctx.quadraticCurveTo(cx + Math.cos(a+.05)*R*(r0+r1)/2 + 6, cy + Math.sin(a+.05)*R*(r0+r1)/2, cx + Math.cos(a+.03)*R*r1, cy + Math.sin(a+.03)*R*r1);
+          ctx.lineWidth = (2 + r()*3)*W/1024; ctx.strokeStyle = bump ? '#202020' : 'rgba(90,56,28,.8)'; ctx.stroke(); } }
+        /* micro-ruído de serra */
+        for(let i=0;i<5000;i++){ ctx.fillStyle = bump ? `rgba(${r()>.5?255:0},${r()>.5?255:0},${r()>.5?255:0},.05)` : `rgba(80,50,20,${r()*0.06})`; ctx.fillRect(r()*W, r()*H, 2, 2); }
+        if(o.rim){ ring(.985, 0); ctx.lineWidth = 18*W/1024; ctx.strokeStyle = bump ? '#303030' : '#4a3424'; ctx.stroke(); }
+      };
+      return { map:tex(1024, 1024, (c,W,H) => draw(c,W,H,false), true), bump:tex(1024, 1024, (c,W,H) => draw(c,W,H,true)) };
+    }
+    function barkPair(seed, base){
+      const draw = (ctx, W, H, bump) => { const r = rng(seed);
+        ctx.fillStyle = bump ? '#808080' : (base || '#3a291e'); ctx.fillRect(0,0,W,H);
+        for(let i=0;i<70;i++){ const x = r()*W, w = 4 + r()*16;
+          ctx.beginPath(); ctx.moveTo(x, 0); for(let y=0;y<=H;y+=16) ctx.lineTo(x + Math.sin(y/40 + i)*4 + (r()-.5)*2, y);
+          ctx.lineWidth = w; ctx.strokeStyle = bump ? (r()>.35 ? 'rgba(10,10,10,.6)' : 'rgba(255,255,255,.25)') : (r()>.35 ? 'rgba(16,10,6,.55)' : 'rgba(110,82,58,.16)'); ctx.stroke(); }
+        for(let i=0;i<40;i++){ ctx.fillStyle = bump ? 'rgba(0,0,0,.5)' : 'rgba(10,6,3,.6)'; ctx.fillRect(r()*W, r()*H, 6 + r()*20, 2 + r()*3); }
+      };
+      const m = tex(512, 512, (c,W,H) => draw(c,W,H,false), true), b = tex(512, 512, (c,W,H) => draw(c,W,H,true));
+      [m, b].forEach(t => { t.wrapS = t.wrapT = T.RepeatWrapping; });
+      return { map:m, bump:b };
+    }
+    function carvedPair(kind){
+      const W = 1400, H = 1000;
+      const draw = (ctx, bump) => {
+        const r = rng(5);
+        if(bump){ ctx.fillStyle = '#d0d0d0'; ctx.fillRect(0,0,W,H); }
+        else { const g = ctx.createLinearGradient(0,0,W,H); g.addColorStop(0,'#f2d4a6'); g.addColorStop(1,'#d8ac76'); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+          for(let i=0;i<26;i++){ const y = 30 + i*37 + r()*10; ctx.beginPath(); ctx.moveTo(0, y); for(let x=0;x<=W;x+=50) ctx.lineTo(x, y + Math.sin(x/180 + i)*8);
+            ctx.lineWidth = 1 + r()*2.5; ctx.strokeStyle = `rgba(176,122,70,${.2 + r()*.3})`; ctx.stroke(); } }
+        const put = (txt, x, y, font, rot, align) => {
+          ctx.save(); ctx.translate(x, y); if(rot) ctx.rotate(rot); ctx.font = font; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+          if(bump){ ctx.filter = 'blur(3px)'; ctx.fillStyle = '#0a0a0a'; ctx.fillText(txt, 0, 0); ctx.filter = 'none'; }
+          else { ctx.fillStyle = 'rgba(255,241,214,.75)'; ctx.fillText(txt, 3, 4); ctx.fillStyle = '#6e4320'; ctx.fillText(txt, 0, 0); }
+          ctx.restore(); };
+        if(kind === 'esp'){
+          [['onde','aba Agendadas'],['o quê','botão Adiar 1 dia'],['não mexer','no resto'],['devolver','arquivo inteiro']].forEach(([a, b], i) => {
+            put(a, 170, 250 + i*165, `400 60px ${FONT}`); put(b, 540, 250 + i*165, `700 68px ${FONT}`); });
+        } else {
+          put('“melhora a aba', W/2, 430, `italic 500 96px ${FONT}`, -0.09, 'center');
+          put('de agendadas”', W/2, 580, `italic 500 96px ${FONT}`, -0.09, 'center');
+        }
+      };
+      return { map:tex(W, H, c => draw(c, false), true), bump:tex(W, H, c => draw(c, true)) };
+    }
+    function bandsPair(){
+      const draw = (ctx, W, H, bump) => { const r = rng(12);
+        if(!bump){ const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#5e3019'); g.addColorStop(.5,'#b9653a'); g.addColorStop(1,'#5e3019'); ctx.fillStyle = g; } else ctx.fillStyle = '#b0b0b0';
+        ctx.fillRect(0,0,W,H);
+        for(let i=0;i<40;i++){ const y = r()*H; ctx.fillStyle = bump ? 'rgba(0,0,0,.5)' : `rgba(60,24,10,${.2 + r()*.4})`; ctx.fillRect(0, y, W, 1 + r()*4); }
+      };
+      return { map:tex(256, 512, (c,W,H) => draw(c,W,H,false), true), bump:tex(256, 512, (c,W,H) => draw(c,W,H,true)) };
+    }
+    function tagTex(){
+      return tex(256, 170, (ctx, W, H) => { ctx.fillStyle = '#e86a33'; ctx.fillRect(0,0,W,H);
+        for(let i=0;i<900;i++){ ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.06})`; ctx.fillRect(Math.random()*W, Math.random()*H, 2, 2); }
+        ctx.fillStyle = '#1b1d1a'; ctx.font = `800 78px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('CS', W/2, H/2 + 4);
+        ctx.beginPath(); ctx.arc(W-26, 26, 9, 0, 6.28); ctx.fillStyle = '#7a3a18'; ctx.fill(); }, true);
+    }
+    function dashTex(){
+      const t = tex(256, 16, (ctx, W, H) => { ctx.clearRect(0,0,W,H); for(let x=0;x<W;x+=64){ const g = ctx.createLinearGradient(x,0,x+40,0); g.addColorStop(0,'rgba(255,200,130,0)'); g.addColorStop(.6,'rgba(255,210,150,1)'); g.addColorStop(1,'rgba(255,210,150,0)'); ctx.fillStyle = g; ctx.fillRect(x, 3, 40, 10); } }, true);
+      t.wrapS = T.RepeatWrapping; return t;
+    }
+
+    /* ---------- materiais ---------- */
+    const M = {
+      wood: (pair, extra) => new T.MeshStandardMaterial(Object.assign({ map:pair.map, bumpMap:pair.bump, bumpScale:0.012, roughness:.72, metalness:0 }, extra||{})),
+      bark: (pair, rep) => { const m = pair.map.clone(), b = pair.bump.clone(); [m,b].forEach(t => { t.needsUpdate = true; t.repeat.set(rep[0], rep[1]); });
+        return new T.MeshStandardMaterial({ map:m, bumpMap:b, bumpScale:0.03, roughness:.9, metalness:0 }); },
+      steel: () => new T.MeshStandardMaterial({ color:0xb9b6ad, roughness:.3, metalness:.6 }),
+      satin: (c) => new T.MeshPhysicalMaterial({ color:c, roughness:.3, metalness:.15, clearcoat:.4, clearcoatRoughness:.3 }),
+      coral: () => new T.MeshPhysicalMaterial({ color:0xe86a33, roughness:.38, metalness:.15, clearcoat:.6, clearcoatRoughness:.25 })
+    };
+
+    /* ---------- palco de cada cena ---------- */
+    const stages = [];
+    function makeStage(sceneEl, cfg){
+      const canvas = document.createElement('canvas'); canvas.className = 'hero3d'; canvas.setAttribute('aria-hidden', 'true');
+      const renderer = new T.WebGLRenderer({ canvas, alpha:true, antialias:true, powerPreference:'high-performance' });
+      renderer.setClearColor(0x000000, 0);
+      renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = cfg.exposure || 1.05;
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+      const scene = new T.Scene();
+      const camera = new T.PerspectiveCamera(30, 16/9, .1, 100); camera.position.set(0, 0, 10);
+      /* luzes: céu/chão, principal com sombra, recorte */
+      scene.add(new T.HemisphereLight(cfg.sky, cfg.ground, cfg.hemi || .65));
+      const key = new T.DirectionalLight(cfg.key, cfg.keyI || 1.35); key.position.copy(cfg.keyPos); key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
+      const sc = key.shadow.camera; sc.left = -6; sc.right = 6; sc.top = 5; sc.bottom = -5; sc.near = .5; sc.far = 30;
+      scene.add(key); key.target.position.copy(cfg.target || new T.Vector3()); scene.add(key.target);
+      const rim = new T.DirectionalLight(cfg.rim, cfg.rimI || 1.1); rim.position.copy(cfg.rimPos); scene.add(rim);
+      const root = new T.Group(); scene.add(root);
+      if(cfg.catcherY !== undefined){
+        const plane = new T.Mesh(new T.PlaneGeometry(30, 30), new T.ShadowMaterial({ opacity:cfg.catcherO || .38 }));
+        plane.rotation.x = -Math.PI/2; plane.position.y = cfg.catcherY; plane.receiveShadow = true; scene.add(plane);
+      }
+      const st = { el:sceneEl, canvas, renderer, scene, camera, root, cfg, yaw:0, pitch:0, dYaw:0, dPitch:0, px:0, py:0, pick:[], update:null, hover:null };
+      sceneEl.querySelector('svg.hero').after(canvas);
+      stages.push(st); return st;
+    }
+    function castAll(obj){ obj.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); }
+    const damp = (a, b, k, dt) => a + (b - a)*(1 - Math.exp(-k*dt));
+
+    /* ======================= CENA 0: fatia do tronco ======================= */
+    (function(){
+      const st = makeStage(CRM.scenes[0], { sky:0xd8ecd0, ground:0x24361f, key:0xffe2b4, keyPos:new T.Vector3(4, 6, 5), rim:0xbfe3ff, rimPos:new T.Vector3(-5, 2, -4), catcherY:-2.47 });
+      const g = new T.Group(); g.position.copy(P(650, 528)); st.root.add(g);
+      const tilt = new T.Group(); tilt.rotation.set(0.08, -0.42, 0); g.add(tilt);
+      const outer = contour(1.06, 1.24, 7, 1), inner = contour(.95, 1.11, 7, 1);
+      const rings = ringPair({ seed:7, n:26, heart:.26, cracks:true });
+      fitUV(rings.map, 1.0, 1.15); fitUV(rings.bump, 1.0, 1.15);
+      const barkP = barkPair(3);
+      /* casca: anel extrudado */
+      const bShape = shapeOf(outer); bShape.holes.push(new T.Path(inner.slice().reverse()));
+      const casca = new T.Mesh(extrude(bShape, .46, .05, 4), [ new T.MeshStandardMaterial({ color:0x3b2a1e, roughness:.85, bumpMap:barkP.bump, bumpScale:.02 }), M.bark(barkP, [1.3, 1]) ]);
+      /* madeira */
+      const aneis = new T.Mesh(extrude(shapeOf(inner), .42, .025, 3), [ M.wood(rings), new T.MeshStandardMaterial({ color:0xc9975f, roughness:.8 }) ]);
+      /* cerne: levemente saliente e mais denso */
+      const hp = ringPair({ seed:11, n:6, heart:.9, c0:'#a65d36', c1:'#87482a', c2:'#6e3a22' }); fitUV(hp.map, .3, .34); fitUV(hp.bump, .3, .34);
+      const cerne = new T.Mesh(extrude(shapeOf(contour(.27, .31, 3, 1)), .05, .018, 3), [ new T.MeshPhysicalMaterial({ map:hp.map, bumpMap:hp.bump, bumpScale:.01, roughness:.55, clearcoat:.35, clearcoatRoughness:.5 }), new T.MeshStandardMaterial({ color:0x6e3a22, roughness:.7 }) ]);
+      cerne.position.z = .23;
+      /* plaqueta de inventário coral pregada na casca */
+      const tag = new T.Group();
+      const ts = new T.Shape(); const w = .13, h = .085, rr = .025;
+      ts.moveTo(-w+rr, -h); ts.lineTo(w-rr, -h); ts.quadraticCurveTo(w, -h, w, -h+rr); ts.lineTo(w, h-rr); ts.quadraticCurveTo(w, h, w-rr, h); ts.lineTo(-w+rr, h); ts.quadraticCurveTo(-w, h, -w, h-rr); ts.lineTo(-w, -h+rr); ts.quadraticCurveTo(-w, -h, -w+rr, -h);
+      const tt = fitUV(tagTex(), w, h);
+      const plate = new T.Mesh(extrude(ts, .014, .006, 2), [ new T.MeshPhysicalMaterial({ map:tt, roughness:.35, metalness:.15, clearcoat:.6 }), M.coral() ]);
+      const nail = new T.Mesh(new T.LatheGeometry([new T.Vector2(0,0), new T.Vector2(.024,0), new T.Vector2(.026,.008), new T.Vector2(.018,.016), new T.Vector2(0,.018)], 24), M.steel());
+      nail.rotation.x = Math.PI/2; nail.position.set(w-.03, h-.03, .012);
+      tag.add(plate, nail);
+      const th = 3.75, ix = Math.round(th/(Math.PI*2)*128); const op = outer[ix];
+      tag.position.set(op.x*.955, op.y*.955, .262); tag.rotation.set(0, 0, -0.35);
+      const cGroup = new T.Group(); cGroup.add(casca, tag);
+      [cGroup, aneis, cerne].forEach((m, i) => { tilt.add(m); m.userData.layer = i+1; });
+      casca.userData.layer = 1; tag.traverse(o => o.userData.layer = 1); aneis.userData.layer = 2; cerne.userData.layer = 3;
+      castAll(tilt);
+      st.pick = [casca, plate, aneis, cerne];
+      const parts = { 1:cGroup, 2:aneis, 3:cerne };
+      const target = { 1:new T.Vector3(-.55, .12, -.75), 2:new T.Vector3(-.15, .04, -.25), 3:new T.Vector3(.12, 0, .55) };
+            const labels = [...CRM.scenes[0].querySelectorAll('.label')];
+      const anchors = [ new T.Vector3(-1.0, .75, 0), new T.Vector3(.1, 1.0, 0), new T.Vector3(.3, -.1, .3) ];
+      st.update = (t, dt) => {
+        const ex = st.el.classList.contains('exploded');
+        [1,2,3].forEach(k => { const o = parts[k]; const to = ex ? target[k] : new T.Vector3(); o.position.lerp(to, 1 - Math.exp(-6*dt));
+          o.rotation.z = damp(o.rotation.z, ex ? (k === 1 ? -.08 : k === 2 ? -.03 : 0) : 0, 6, dt); });
+        [cGroup, aneis, cerne].forEach((o, i) => { const on = !st.hover || st.hover === i+1; const v = on ? 1 : .5;
+          o.traverse(m => { if(m.isMesh) [].concat(m.material).forEach(mt => { if(!mt.userData.c0) mt.userData.c0 = mt.color.clone();
+            mt.color.lerp(mt.userData.c0.clone().multiplyScalar(v), 1 - Math.exp(-10*dt)); }); }); });
+        tilt.rotation.y = -0.42 + st.yaw; tilt.rotation.x = 0.08 + st.pitch;
+        g.position.y = P(650,528).y + (reduce ? 0 : Math.sin(t*0.8)*0.025);
+        if(ex) labels.forEach((l, i) => { const v = anchors[i].clone(); parts[i+1].localToWorld(v); v.project(st.camera);
+          l.style.left = ((v.x+1)/2*1280 + (i === 0 ? -150 : 10)) + 'px'; l.style.top = ((1-v.y)/2*720 - 15) + 'px'; });
+      };
+      st.onHover = k => { st.hover = k; if(k) CRM.setCard(CRM.scenes[0], CRM.s0c[k]); };
+      st.onClick = (k, px) => { if(k) CRM.go(k, px, 1); };
+    })();
+
+    /* ======================= CENA 1: placa entalhada + formão ======================= */
+    (function(){
+      const st = makeStage(CRM.scenes[1], { sky:0xffd6a8, ground:0x2a160a, hemi:.55, key:0xffc27a, keyI:1.5, keyPos:new T.Vector3(-6, 3, 5), rim:0xffe6c4, rimI:1.3, rimPos:new T.Vector3(5, 3, -4), catcherY:-2.45, catcherO:.42, exposure:1.0 });
+      const g = new T.Group(); g.position.copy(P(690, 522)); g.scale.setScalar(.82); st.root.add(g);
+      const flip = new T.Group(); flip.rotation.set(0.04, -0.28, -0.07); g.add(flip);
+      const barkP = barkPair(9, '#3e2a1c');
+      const outer = contour(1.58, 1.16, 13, .7, 128, 5), face = contour(1.34, .95, 19, .5, 128, 5);
+      const slab = new T.Mesh(extrude(shapeOf(outer), .3, .07, 4), [ M.bark(barkP, [1.6, 1.6]), M.bark(barkP, [3, .6]) ]);
+      const esp = carvedPair('esp'), vag = carvedPair('vago');
+      [esp, vag].forEach(p => { fitUV(p.map, 1.38, .98); fitUV(p.bump, 1.38, .98); });
+      const faceGeo = extrude(shapeOf(face), .04, .02, 3);
+      const sideMat = new T.MeshStandardMaterial({ color:0xd8ac76, roughness:.75 });
+      const front = new T.Mesh(faceGeo, [ M.wood(esp, { bumpScale:.03, roughness:.68 }), sideMat ]); front.position.z = .19;
+      const back = new T.Mesh(faceGeo, [ M.wood(vag, { bumpScale:.03, roughness:.68 }), sideMat ]); back.position.z = -.19; back.rotation.y = Math.PI;
+      flip.add(slab, front, back);
+      /* formão: cabo coral torneado, virola, lâmina chanfrada */
+      const chisel = new T.Group();
+      const handle = new T.Mesh(new T.LatheGeometry([[0,0],[.075,0],[.09,.05],[.1,.2],[.095,.42],[.082,.56],[.06,.62],[0,.63]].map(p => new T.Vector2(p[0], p[1])), 40), M.coral());
+      const ferrule = new T.Mesh(new T.LatheGeometry([[.066,-.09],[.074,-.08],[.074,.0],[.066,.01]].map(p => new T.Vector2(p[0], p[1])), 40), M.satin(0xcfc8b8));
+      const bs = new T.Shape([new T.Vector2(-.045,0), new T.Vector2(.045,0), new T.Vector2(.06,.62), new T.Vector2(-.06,.62)]);
+      const blade = new T.Mesh(extrude(bs, .022, .008, 2), M.steel()); blade.rotation.z = Math.PI; blade.position.y = -.08;
+      chisel.add(handle, ferrule, blade);
+      chisel.position.set(-1.5, -1.2, .6); chisel.rotation.set(.35, .25, -0.95);
+      /* aparas de madeira em espiral */
+      const shav = new T.MeshStandardMaterial({ color:0xeccb98, roughness:.7, side:T.DoubleSide });
+      [[-0.95, -1.05, .7, 1], [-0.7, -1.28, .55, .7], [-1.15, -1.4, .8, .55]].forEach(([x, y, z, s]) => {
+        const pts = []; for(let i=0;i<=60;i++){ const a = i/60*Math.PI*3.2, r = .14*(1 - i/80); pts.push(new T.Vector3(Math.cos(a)*r, Math.sin(a)*r, i*.004)); }
+        const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 80, .03, 6), shav); m.scale.set(s, s, s*.35); m.position.set(x, y, z); m.rotation.set(.6, .3, 0); g.add(m); });
+      g.add(chisel); castAll(g);
+      let ang = 0;
+      st.update = (t, dt) => {
+        const vago = st.el.classList.contains('is-vago');
+        ang = damp(ang, vago ? Math.PI : 0, 4.5, dt);
+        flip.rotation.y = -0.28 + ang + st.yaw; flip.rotation.x = 0.04 + st.pitch;
+        flip.position.z = Math.sin(ang) * .6; flip.position.y = Math.sin(ang) * .12;
+        chisel.position.y = -1.2 + (reduce ? 0 : Math.sin(t*1.1)*.02);
+        g.position.y = P(690,522).y + (reduce ? 0 : Math.sin(t*.7)*.02);
+      };
+    })();
+
+    /* ======================= CENA 2: toco gigante ======================= */
+    (function(){
+      const st = makeStage(CRM.scenes[2], { sky:0xe6f2f2, ground:0x18282e, hemi:.7, key:0xf6f1e2, keyI:1.25, keyPos:new T.Vector3(-1, 8, 4), target:new T.Vector3(.9, -2, 0), rim:0x9cc4d4, rimI:1.2, rimPos:new T.Vector3(6, 1, -5), exposure:1.05 });
+      const R = 3, top = new T.Group(); top.position.copy(P(760, 612)); top.rotation.x = 0.5; st.root.add(top);
+      const w = waves(61, .6), rf = a => 1 + wob(w, a)*1.2;
+      /* tronco: cilindro com raio orgânico */
+      const cyl = new T.CylinderGeometry(R, R*1.04, 5, 160, 6, true); cyl.translate(0, -2.5, 0);
+      const pos = cyl.attributes.position; for(let i=0;i<pos.count;i++){ const x = pos.getX(i), z = pos.getZ(i), a = Math.atan2(z, x), k = rf(a); pos.setX(i, x*k); pos.setZ(i, z*k); }
+      cyl.computeVertexNormals();
+      const barkP = barkPair(21);
+      const trunk = new T.Mesh(cyl, M.bark(barkP, [9, 1.2]));
+      /* tampo cortado: extrusão chanfrada com os anéis dos commits */
+      const commits = [ { r:2.7, a:148 }, { r:2.21, a:38 }, { r:1.73, a:212 }, { r:1.24, a:318 } ];
+      const rp = ringPair({ seed:61, n:34, heart:.08, emph:commits.map(c => c.r/R), rim:true });
+      fitUV(rp.map, R, R); fitUV(rp.bump, R, R);
+      const cpts = []; for(let i=0;i<160;i++){ const a = i/160*Math.PI*2, k = rf(-a); cpts.push(new T.Vector2(Math.cos(a)*R*k, Math.sin(a)*R*k)); }
+      const lid = new T.Mesh(extrude(shapeOf(cpts), .12, .05, 3), [ M.wood(rp, { bumpScale:.02 }), M.bark(barkP, [9, .3]) ]);
+      lid.rotation.x = -Math.PI/2; lid.position.y = -.06;
+      /* faixa do anel de fora (para "voltar um anel") */
+      const band = new T.Mesh(new T.RingGeometry(2.45, 2.93, 160), new T.MeshStandardMaterial({ color:0x0d181d, transparent:true, opacity:0, roughness:1 }));
+      band.rotation.x = -Math.PI/2; band.position.y = .012;
+      top.add(trunk, lid, band);
+      /* estacas de commit com bandeirolas */
+      const fShape = new T.Shape([new T.Vector2(0,0), new T.Vector2(.24,.06), new T.Vector2(.02,.15)]);
+      const fGeo = extrude(fShape, .012, .005, 2);
+      const tags = [...CRM.scenes[2].querySelectorAll('.label.commit')];
+      const coral = M.coral(), cream = M.satin(0xf4f3ee), grey = M.satin(0x6b7a80);
+      commits.forEach((c, i) => {
+        const a = c.a*Math.PI/180, x = Math.cos(a)*c.r, z = -Math.sin(a)*c.r;
+        const pin = new T.Group(); pin.position.set(x, 0, z); pin.userData.s = 1.6;
+        const stem = new T.Mesh(new T.CylinderGeometry(.018, .022, .6, 12), M.steel()); stem.position.y = .3;
+        const knob = new T.Mesh(new T.LatheGeometry([[0,0],[.05,.01],[.06,.05],[.045,.09],[0,.1]].map(p => new T.Vector2(p[0], p[1])), 24), cream); knob.position.y = .6;
+        const flag = new T.Mesh(fGeo, cream); flag.position.set(.02, .38, 0);
+        pin.add(stem, knob, flag); pin.userData.i = i; [stem, knob, flag].forEach(m => m.userData.i = i);
+        top.add(pin); c.pin = pin; c.flag = flag; c.knob = knob; st.pick.push(stem, knob, flag);
+      });
+      castAll(top); trunk.castShadow = false;
+      st.update = (t, dt) => {
+        const undone = st.el.classList.contains('undone');
+        band.material.opacity = damp(band.material.opacity, undone ? .55 : 0, 5, dt);
+        band.position.y = damp(band.position.y, undone ? -.03 : .012, 5, dt);
+        commits.forEach((c, i) => {
+          const live = i === (undone ? 1 : 0), gone = undone && i === 0;
+          const m = live ? coral : gone ? grey : cream; c.flag.material = m; c.knob.material = m;
+          const sc = damp(c.pin.scale.y, gone ? .9 : 1.6, 6, dt); c.pin.scale.set(1.6, sc, 1.6);
+          c.flag.rotation.y = reduce ? 0 : Math.sin(t*2 + i)*.25;
+          const v = new T.Vector3(0, .72, 0); c.pin.localToWorld(v); v.project(st.camera);
+          const tg = tags[i], X = (v.x+1)/2*1280, Y = (1-v.y)/2*720 - 15;
+          tg.style.right = 'auto'; tg.style.top = Y + 'px';
+          const right = X < 720; tg.style.left = (X + (right ? 16 : -16)) + 'px'; tg.style.transform = right ? '' : 'translateX(-100%)';
+        });
+        top.rotation.y = st.yaw*.6; top.rotation.x = .5 + st.pitch*.6;
+      };
+      st.onHover = () => {}; st.onClick = (i) => { if(i !== null && i !== undefined) tags[i].click(); };
+      st.pickKey = 'i';
+    })();
+
+    /* ======================= CENA 3: cerne na gaiola ======================= */
+    (function(){
+      const st = makeStage(CRM.scenes[3], { sky:0xf0b27a, ground:0x100804, hemi:.45, key:0xffd8a8, keyI:1.2, keyPos:new T.Vector3(2, 7, 5), rim:0xf0a25a, rimI:1.6, rimPos:new T.Vector3(-5, 2, -4), exposure:1.0 });
+      const g = new T.Group(); g.position.copy(P(660, 520)); st.root.add(g);
+      const core = new T.Group(); core.rotation.set(.1, -.55, 0); g.add(core);
+      /* metade de trás: torneada com sulcos de crescimento */
+      const prof = []; for(let i=0;i<=48;i++){ const t = i/48*Math.PI; prof.push(new T.Vector2(.92*Math.sin(t)*(1 + .025*Math.sin(t*16)), -Math.cos(t)*.98)); }
+      const bp = bandsPair();
+      const emiss = new T.Color(0xf08a3a);
+      const domeMat = new T.MeshPhysicalMaterial({ map:bp.map, bumpMap:bp.bump, bumpScale:.02, roughness:.58, clearcoat:.5, clearcoatRoughness:.35, emissive:emiss, emissiveMap:bp.map, emissiveIntensity:.25 });
+      const dome = new T.Mesh(new T.LatheGeometry(prof, 96, Math.PI/2, Math.PI), domeMat);
+      /* face do corte: anéis que brilham */
+      const smooth = []; for(let i=0;i<=48;i++){ const t = i/48*Math.PI; smooth.push(new T.Vector2(.93*Math.sin(t), -Math.cos(t)*.98)); }
+      const capPts = []; smooth.forEach(p => capPts.push(new T.Vector2(p.x, p.y))); for(let i=smooth.length-2;i>0;i--) capPts.push(new T.Vector2(-smooth[i].x, smooth[i].y));
+      const cr = ringPair({ seed:88, n:14, heart:.22, c0:'#e8a066', c1:'#b9653a', c2:'#6e3a22' }); fitUV(cr.map, .92, .98); fitUV(cr.bump, .92, .98);
+      const capMat = new T.MeshPhysicalMaterial({ map:cr.map, bumpMap:cr.bump, bumpScale:.015, roughness:.55, clearcoat:.4, emissive:emiss, emissiveMap:cr.map, emissiveIntensity:.55 });
+      const cap = new T.Mesh(extrude(shapeOf(capPts), .04, .015, 2), [ capMat, new T.MeshStandardMaterial({ color:0x6e3a22, roughness:.7 }) ]);
+      cap.position.z = .02;
+      core.add(dome, cap);
+      const glow = new T.PointLight(0xffa24f, 1.4, 6, 2); glow.position.set(0, 0, 1.2); g.add(glow);
+      /* gaiola: três aros acetinados + cadeado coral */
+      const cage = new T.Group(); g.add(cage);
+      const ringM = M.satin(0xeeeadf);
+      const hoops = [ [0,0,0], [Math.PI/2.4, .3, 0], [-.4, Math.PI/2.2, .5] ].map(r => { const h = new T.Mesh(new T.TorusGeometry(1.28, .035, 16, 160), ringM); h.rotation.set(r[0], r[1], r[2]); h.userData.base = h.rotation.clone(); cage.add(h); return h; });
+      const studs = []; hoops.forEach(h => { for(let i=0;i<6;i++){ const a = i/6*Math.PI*2; const s = new T.Mesh(new T.LatheGeometry([[0,-.04],[.045,-.035],[.05,0],[.045,.035],[0,.04]].map(p => new T.Vector2(p[0], p[1])), 16), M.steel());
+        s.position.set(Math.cos(a)*1.28, Math.sin(a)*1.28, 0); s.rotation.x = Math.PI/2; h.add(s); studs.push(s); } });
+      const lock = new T.Group(); lock.position.set(0, 1.36, .1); cage.add(lock);
+      const ls = new T.Shape(); const lw = .13, lh = .11, lr = .03;
+      ls.moveTo(-lw+lr, -lh); ls.lineTo(lw-lr, -lh); ls.quadraticCurveTo(lw, -lh, lw, -lh+lr); ls.lineTo(lw, lh-lr); ls.quadraticCurveTo(lw, lh, lw-lr, lh); ls.lineTo(-lw+lr, lh); ls.quadraticCurveTo(-lw, lh, -lw, lh-lr); ls.lineTo(-lw, -lh+lr); ls.quadraticCurveTo(-lw, -lh, -lw+lr, -lh);
+      const body = new T.Mesh(extrude(ls, .09, .025, 3), M.coral());
+      const hole = new T.Mesh(new T.LatheGeometry([[0,0],[.022,0],[.022,.02],[0,.02]].map(p => new T.Vector2(p[0], p[1])), 16), new T.MeshStandardMaterial({ color:0x1b1d1a, roughness:.6 }));
+      hole.rotation.x = Math.PI/2; hole.position.set(0, -.02, .06);
+      const shackle = new T.Mesh(new T.TorusGeometry(.085, .022, 12, 40, Math.PI), M.steel()); shackle.position.y = lh;
+      const pivot = new T.Group(); pivot.position.set(-.085, lh, 0); shackle.position.set(.085, 0, 0); pivot.add(shackle);
+      lock.add(body, hole, pivot);
+      /* raízes molhadas + veias de dados */
+      const rootM = new T.MeshPhysicalMaterial({ color:0x1a0e07, roughness:.6, clearcoat:.55, clearcoatRoughness:.4, bumpMap:barkPair(33).bump, bumpScale:.02 });
+      const dash = dashTex(); const veinM = new T.MeshBasicMaterial({ map:dash, transparent:true, blending:T.AdditiveBlending, depthWrite:false, color:0xffb066 });
+      const ends = [ [-3.6,-2.7,-2], [-1.5,-3.2,-.6], [1.9,-3.1,-1], [3.8,-2.1,-2.6], [-3.2,-.9,-4.2], [3.4,-.5,-4.6] ];
+      ends.forEach((e, i) => {
+        const s0 = new T.Vector3(Math.sign(e[0])*.5, -.55, -.2);
+        const curve = new T.CatmullRomCurve3([ s0, new T.Vector3(e[0]*.35, e[1]*.45 - .3, e[2]*.3 + .3), new T.Vector3(e[0]*.7, e[1]*.8, e[2]*.7), new T.Vector3(e[0], e[1], e[2]) ]);
+        const root = new T.Mesh(new T.TubeGeometry(curve, 60, .075 - i*.004, 10), rootM); g.add(root);
+        const v = new T.Mesh(new T.TubeGeometry(curve, 60, .03, 8), veinM.clone()); v.material.map = dash.clone(); v.material.map.needsUpdate = true; v.material.map.repeat.set(6, 1); g.add(v); v.userData.vein = true;
+      });
+      castAll(g);
+      let open = 0;
+      st.update = (t, dt) => {
+        const isOpen = st.el.classList.contains('open-rules');
+        open = damp(open, isOpen ? 1 : 0, 3.5, dt);
+        hoops.forEach((h, i) => { const b = h.userData.base;
+          h.rotation.set(b.x + open*(i-1)*.9 + (reduce ? 0 : t*.12*(i%2 ? 1 : -1)*(1+open*3)), b.y + open*(i === 1 ? 1.1 : -.5), b.z);
+          const sc = 1 + open*.22*(i+1)/3; h.scale.setScalar(sc); });
+        pivot.rotation.y = open*1.9; pivot.position.y = lh + open*.08;
+        const flick = isOpen && !reduce ? (.6 + .4*Math.abs(Math.sin(t*23)*Math.sin(t*7))) : 1;
+        const pulse = reduce ? 1 : 1 + Math.sin(t*2.2)*.12;
+        capMat.emissiveIntensity = (.55 - open*.3)*pulse*flick; domeMat.emissiveIntensity = (.25 - open*.12)*flick;
+        glow.intensity = (1.4 - open*.8)*pulse*flick;
+        g.children.forEach(c => { if(c.userData.vein){ c.material.map.offset.x -= dt*(.25 + open*1.4); } });
+        core.rotation.y = -.55 + st.yaw; core.rotation.x = .1 + st.pitch;
+        cage.rotation.y = st.yaw*.6; cage.rotation.x = st.pitch*.6;
+        g.position.y = P(660,520).y + (reduce ? 0 : Math.sin(t*.9)*.03);
+      };
+    })();
+
+    /* ---------- tamanho, ponteiro e laço de render ---------- */
+    function size(){ const pr = Math.min(1.5, Math.max(.75, (window.devicePixelRatio || 1) * CRM.scale)); stages.forEach(s => { s.renderer.setPixelRatio(pr); s.renderer.setSize(1280, 720, false); }); }
+    size(); window.addEventListener('resize', size);
+
+    const ray = new T.Raycaster(), ndc = new T.Vector2();
+    let mouse = { x:0, y:0 };
+    CRM.stage.addEventListener('pointermove', e => { const r = CRM.stage.getBoundingClientRect(); mouse.x = ((e.clientX - r.left)/r.width)*2 - 1; mouse.y = ((e.clientY - r.top)/r.height)*2 - 1; });
+    function pickAt(st, e){
+      if(!st.pick.length) return null;
+      const r = st.canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left)/r.width)*2 - 1, -((e.clientY - r.top)/r.height)*2 + 1);
+      ray.setFromCamera(ndc, st.camera); const hit = ray.intersectObjects(st.pick, false)[0];
+      if(!hit) return null; return st.pickKey === 'i' ? hit.object.userData.i : hit.object.userData.layer;
+    }
+    stages.forEach(st => {
+      let down = null;
+      st.canvas.addEventListener('pointerdown', e => { down = { x:e.clientX, y:e.clientY, yaw:st.dYaw, pitch:st.dPitch, moved:false }; st.canvas.setPointerCapture(e.pointerId); });
+      st.canvas.addEventListener('pointermove', e => {
+        if(down){ const dx = e.clientX - down.x, dy = e.clientY - down.y; if(Math.hypot(dx, dy) > 5){ down.moved = true; st.canvas.classList.add('dragging'); }
+          st.dYaw = Math.max(-.7, Math.min(.7, down.yaw + dx*.005)); st.dPitch = Math.max(-.28, Math.min(.28, down.pitch + dy*.003)); return; }
+        const k = pickAt(st, e); st.canvas.classList.toggle('hot', k !== null && k !== undefined);
+        if(st.onHover && k !== st.hover) st.onHover(k ?? null);
+      });
+      const up = e => { if(!down) return; const wasClick = !down.moved; down = null; st.canvas.classList.remove('dragging');
+        if(wasClick && st.onClick){ const k = pickAt(st, e); const r = CRM.stage.getBoundingClientRect();
+          st.onClick(k, { x:(e.clientX - r.left)/CRM.scale, y:(e.clientY - r.top)/CRM.scale }); } };
+      st.canvas.addEventListener('pointerup', up); st.canvas.addEventListener('pointercancel', () => { down = null; st.canvas.classList.remove('dragging'); });
+      st.canvas.addEventListener('pointerleave', () => { if(st.onHover && st.hover){ st.onHover(null); } });
+      st.dragging = () => !!down;
+    });
+
+    stages.forEach(st => st.el.classList.add('has3d'));
+    let last = performance.now();
+    function frame(now){
+      requestAnimationFrame(frame);
+      if(document.hidden) return;
+      const dt = Math.min(.05, (now - last)/1000); last = now; const t = now/1000;
+      stages.forEach(st => {
+        if(!st.el.classList.contains('is-active')) return;
+        if(!st.dragging()){ st.dYaw = damp(st.dYaw, 0, 1.2, dt); st.dPitch = damp(st.dPitch, 0, 1.2, dt); }
+        st.px = damp(st.px, mouse.x, 3, dt); st.py = damp(st.py, mouse.y, 3, dt);
+        st.yaw = st.dYaw + st.px*.14 + (reduce ? 0 : Math.sin(t*.35)*.05);
+        st.pitch = st.dPitch + st.py*.06;
+        st.camera.position.x = st.px*.18; st.camera.position.y = -st.py*.1; st.camera.lookAt(0, 0, 0);
+        st.update(t, dt);
+        st.renderer.render(st.scene, st.camera);
+      });
+    }
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>
