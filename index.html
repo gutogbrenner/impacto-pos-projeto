@@ -748,7 +748,7 @@ function metrics(){
 }
 /* ---------- metas de CS (Planejamento Estratégico 2025-2027 e regra da Brasil Júnior) ---------- */
 let MF={ano:String(new Date().getFullYear()),sem:"",squad:"",ed:false};
-const METAS=()=>({nps:8.5,csat:4,coleta:70,fonte:"Planejamento Estratégico 2025-2027 e Brasil Júnior",dono:"Gerência de CS",revisar:"2027-12-31",...((S.cfg&&S.cfg.metas)||{})});
+const METAS=()=>({nps:8.5,csat:4,coleta:70,fonte:"Planejamento Estratégico 2025-2027 e Brasil Júnior",dono:"área de CS",revisar:"2027-12-31",...((S.cfg&&S.cfg.metas)||{})});
 const noPer=d=>{d=d||"";if(!d.startsWith(MF.ano))return false;if(!MF.sem)return true;const m=+d.slice(5,7);return MF.sem==="1"?m<=6:m>=7};
 function metaCS(){
   const el=$("metaCS");if(!el)return;const M=METAS();
@@ -779,7 +779,7 @@ function metaCS(){
   $("mfAno").onchange=e=>{MF.ano=e.target.value;metaCS()};$("mfSem").onchange=e=>{MF.sem=e.target.value;metaCS()};$("mfSq").onchange=e=>{MF.squad=e.target.value;metaCS()};
   if($("mfEd"))$("mfEd").onclick=()=>{MF.ed=!MF.ed;metaCS()};
   if($("mtX"))$("mtX").onclick=()=>{MF.ed=false;metaCS()};
-  if($("mtS"))$("mtS").onclick=()=>{const m={nps:parseFloat($("mtN").value)||8.5,csat:parseFloat($("mtC").value)||4,coleta:parseInt($("mtT").value)||70,dono:$("mtD").value.trim()||"Gerência de CS",revisar:$("mtR").value||"",fonte:$("mtF").value.trim()||M.fonte,atualizadoPor:ME,atualizadoEm:nowIso()};
+  if($("mtS"))$("mtS").onclick=()=>{const m={nps:parseFloat($("mtN").value)||8.5,csat:parseFloat($("mtC").value)||4,coleta:parseInt($("mtT").value)||70,dono:$("mtD").value.trim()||"área de CS",revisar:$("mtR").value||"",fonte:$("mtF").value.trim()||M.fonte,atualizadoPor:ME,atualizadoEm:nowIso()};
     db.collection("settings").doc("config").set({metas:m},{merge:true}).then(()=>{MF.ed=false;toast("Metas salvas.")}).catch(e=>toast("Erro: "+(e.code||e.message)))};
 }
 function dash(){
