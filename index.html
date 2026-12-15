@@ -491,7 +491,7 @@ main{padding:30px 34px 64px;max-width:1440px;width:100%;margin:0 auto}
 </div></div>
 
 <input type="file" id="fileJson" accept="application/json" hidden>
-<input type="file" id="fileCS" accept=".xlsx,.xls" hidden>
+<input type="file" id="fileCS" accept=".xlsx,.xls,.json,application/json" hidden>
 <input type="file" id="fileSheet" accept=".xlsx,.xls,.csv" hidden>
 <div id="toast"></div>
 
@@ -1261,7 +1261,8 @@ function csCell(v){
   if(notaNum(s)!=null)return{status:"feita",nota:s.replace(".",",")};
   return{status:"feita",obs:"Planilha: "+s};
 }
-$("fileCS").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!ADMIN())return;const fr=new FileReader();fr.onload=ev=>{try{
+$("fileCS").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!ADMIN())return;
+  if(/\.json$/i.test(f.name)){const dt=new DataTransfer();dt.items.add(f);const j=$("fileJson");j.files=dt.files;j.onchange({target:j});return}const fr=new FileReader();fr.onload=ev=>{try{
   const wb=XLSX.read(new Uint8Array(ev.target.result),{type:"array",cellDates:true});
   const grid=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:""});
   let base=null,hr=-1;
