@@ -788,7 +788,7 @@ function projs(){
     const n=S.reminders.filter(r=>r.projetoId===p.id&&isOpen(r)).sort((a,b)=>a.dataAgendada.localeCompare(b.dataAgendada))[0],q=quality(p);
     const nx=n?`<div class="nx"><span class="tag ${PH[phase(n)][1]}">${PH[phase(n)][0]}</span><span>${esc(n.tipo)} · ${fmt(n.dataAgendada)} · ${rel(n.dataAgendada)}</span></div>`:p.dataEntrega?'<div class="nx mu">Todos os ciclos encerrados</div>':'<div class="nx mu">Sem data de entrega — ciclos não gerados</div>';
     return`<div class="card pc" data-act="proj" data-id="${p.id}"><div class="hd"><div><div class="pt">${esc(p.titulo)}</div><div class="mu sm">${esc(p.cliente)}</div></div><span class="tag ${SB[p.status]||"a"}">${esc(p.status)}</span></div>
-      <div class="meta"><span>${esc(p.tipo||"Sem escopo")}</span><span>Entrega ${fmt(p.dataEntrega)}</span>${p.valor?`<span>${money(p.valor)}</span>`:""}${p.origem==="monday"?'<span class="tag p">Monday</span>':""}</div>
+      <div class="meta"><span>${esc(p.tipo||"Sem escopo")}</span><span>Entrega ${fmt(p.dataEntrega)}</span>${p.driveUrl?`<span><a href="${esc(p.driveUrl)}" target="_blank" rel="noopener" style="color:var(--pri)">📁 Pasta no Drive</a></span>`:""}${p.valor?`<span>${money(p.valor)}</span>`:""}${p.origem==="monday"?'<span class="tag p">Monday</span>':""}</div>
       ${(p.mondayAvisos||[]).length?`<div class="nx" style="color:var(--wa)">⚠ Faltam no ${esc(p.titulo)}_doc: ${esc(p.mondayAvisos.join(", "))}</div>`:""}
       <div class="qrow"><span>Cadastro</span><div class="gb"><i style="width:${q}%;${q<70?"background:var(--wa)":""}"></i></div><span>${q}%</span></div>
       ${p.status==="Em andamento"?projCsLine(p):""}${p.responsavelEmail?"":'<div class="nx" style="color:var(--er)">⚠ Sem responsável pelo follow-up</div>'}${nx}</div>`}).join(""):
@@ -1052,8 +1052,8 @@ $("fileJson").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f||!A
   if(!confirm(`Adicionar ${np.length} projeto(s) novo(s), atualizar ${ns} pela planilha de projetos (status, datas e coletas importadas), completar ${mg.length-ns} só nos campos vazios e agendar ${nr.length} ciclo(s) de NPS Impacto?\n\nNada é apagado, e coletas registradas no app não são sobrescritas.`))return;
   mg.forEach(p=>{const x=same(p),co={...(x.coletas||{})};
     Object.entries(p.coletas||{}).forEach(([k,v])=>{const o=co[k]||{},manual=o.status&&o.por&&o.por!=="importado";
-      if(!o.status||(p.sync&&!manual&&v.status))co[k]={...o,...v};else if(!o.link&&v.link)co[k]={...o,link:v.link}});x.coletas=co;
-    if(p.sync){["status","dataEntrega","kickoff","csNome","gpNome","squad","semestre"].forEach(f=>{if(p[f])x[f]=p[f]});if(!x.tipo&&p.tipo)x.tipo=p.tipo}
+      if(!o.status||(p.sync&&!manual&&v.status))co[k]={...o,...v};else{if(!o.link&&v.link)o.link=v.link;if(!o.gatilho&&v.gatilho)o.gatilho=v.gatilho;co[k]={...o}}});x.coletas=co;
+    if(p.sync){["status","dataEntrega","kickoff","csNome","gpNome","squad","semestre","driveUrl"].forEach(f=>{if(p[f])x[f]=p[f]});if(!x.tipo&&p.tipo)x.tipo=p.tipo}
     ["telefone","email","csNome","gpNome","semestre","kickoff","squad","driveNome","contatoNome","dataEntrega"].forEach(f=>{if(!x[f]&&p[f])x[f]=p[f]});
     x.historico=[...(x.historico||[]),{em:nowIso(),por:ME,acao:(p.sync?"atualizado pela Planilha de Projetos via ":"completou dados a partir de ")+f.name}].slice(-30)});
   np.forEach(p=>delete p.sync);
@@ -1206,10 +1206,10 @@ function acomp(){
 function acCard(p){
   const s=semaforo(p),pi=pulsoInfo(p),lc=lastContato(p);
   const chips=COLS.map(([k,l])=>{const c=colOf(p,k),x=colSt(p,k),cls={feita:"feita",baixa:"baixa",nao:"nao",atrasada:"atrasada",proxima:"proxima",agendada:"agendada"}[x]||"";
-    const sub=x==="feita"||x==="baixa"?(c.nota!=null&&c.nota!==""?`nota ${esc(c.nota)}`:"feita"):x==="nao"?"não teve":c.prev?`${fmt(c.prev)} · ${COLLB[x]}`:COLLB[x];
+    const sub=x==="feita"||x==="baixa"?(c.nota!=null&&c.nota!==""?`nota ${esc(c.nota)}`:"feita"):x==="nao"?"não teve":c.prev?`${fmt(c.prev)} · ${COLLB[x]}`:x==="semdata"&&c.gatilho?esc(cut(c.gatilho.replace(/ \(padrão.*\)$/,""),38)):COLLB[x];
     return`<button class="ch ${cls}" data-act="col" data-id="${p.id}" data-k="${k}" title="${esc(c.gatilho||"")}">${l}<small>${sub}</small></button>`}).join("");
   const pul=pi?(pi.due?`<span class="tag a">Pulso pendente desde ${fmt(pi.next)}</span>`:pi.cobre?`<span class="mu sm">Próximo pulso coberto pela coleta ${esc(pi.cobre)}</span>`:`<span class="mu sm">Próximo pulso ${fmt(pi.next)} (${rel(pi.next)})</span>`):"";
-  const btn=(pi?`${p.telefone?`<button class="mini o${pi.due?" due":""}" data-act="pulso" data-id="${p.id}">＋ Pulso</button>`:""}`:"")+`<button class="mini o" data-act="con" data-id="${p.id}">＋ Contato</button><button class="mini solid" data-act="proj" data-id="${p.id}">Abrir projeto</button>`;
+  const btn=(pi?`${p.telefone?`<button class="mini o${pi.due?" due":""}" data-act="pulso" data-id="${p.id}">＋ Pulso</button>`:""}`:"")+`<button class="mini o" data-act="con" data-id="${p.id}">＋ Contato</button>${p.driveUrl?`<a class="mini o" href="${esc(p.driveUrl)}" target="_blank" rel="noopener">📁 Drive</a>`:""}<button class="mini solid" data-act="proj" data-id="${p.id}">Abrir projeto</button>`;
   return`<div class="card rg ${s?s.cor:""}"><div class="rgh"><div style="display:flex;gap:10px;align-items:flex-start"><span class="dot ${s?s.cor:""}" style="margin-top:5px" title="${s?esc(s.why.join(" · ")||"tudo em dia"):""}"></span><div><div class="t1">${esc(p.titulo)}</div><div class="t2">${esc(p.cliente)} · ${esc(p.tipo||"Sem escopo")} · <span class="tag ${SB[p.status]||"a"}">${esc(p.status)}</span> · CS ${p.csEmail?esc(nm(p.csEmail)):p.csNome?esc(p.csNome):'<span class="tag r">sem CS</span>'}${p.gpEmail?` · GP ${esc(nm(p.gpEmail))}`:p.gpNome?` · GP ${esc(p.gpNome)}`:""}${p.semestre?` · ${esc(p.semestre)}`:""}</div></div></div><div class="ac" style="display:flex;gap:6px;flex-wrap:wrap">${btn}</div></div>
     ${s&&s.why.length?`<div class="alrt ${s.cor}">${s.cor==="vermelho"?"⚠":"●"} ${esc(s.why.join(" · "))}</div>`:""}
     <div class="rg5">${chips}</div>
