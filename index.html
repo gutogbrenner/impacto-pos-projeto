@@ -775,7 +775,7 @@ function metaCS(){
       <div class="fld"><label>Revisar até</label><input id="mtR" type="date" value="${esc(M.revisar||"")}"></div><div class="fld"><label>Fonte</label><input id="mtF" value="${esc(M.fonte)}"></div>
       <div style="display:flex;gap:6px"><button class="mini o" id="mtX">Cancelar</button><button class="mini solid" id="mtS">Salvar metas</button></div></div>`:""}
     <div class="kp" style="grid-template-columns:repeat(4,1fr)">${card("NPS médio",n,`meta ${br(M.nps)} ou mais`,`${nps.length} NPS em ${per}`,cor(n,M.nps))}${card("CSAT médio",c,`meta ${br(M.csat)} ou mais`,`${csat.length} CSATs em ${per}`,cor(c,M.csat))}${card("Taxa de coleta de CSAT",taxa==null?null:taxa+"%",`mínimo ${M.coleta}% (BJ)`,`${comCsat.length} de ${fin.length} finalizados em ${per}`,taxa==null?"":taxa>=M.coleta?"var(--ok)":"var(--er)")}${card("Taxa de coleta de NPS",taxaN==null?null:taxaN+"%","meta 100% dos finalizados",`${comNps.length} de ${fin.length} finalizados em ${per}`,taxaN==null?"":taxaN>=100?"var(--ok)":taxaN>=M.coleta?"var(--wa)":"var(--er)")}</div>
-    <div class="mu sm" style="margin-top:6px">Metas mantidas por ${esc(M.dono)}${M.revisar?` · revisar até ${fmt(M.revisar)}`:""}.</div>`;
+    <div class="mu sm" style="margin-top:6px">Responsável pelas metas: ${esc(M.dono)}${M.revisar?` · revisar até ${fmt(M.revisar)}`:""}.</div>`;
   $("mfAno").onchange=e=>{MF.ano=e.target.value;metaCS()};$("mfSem").onchange=e=>{MF.sem=e.target.value;metaCS()};$("mfSq").onchange=e=>{MF.squad=e.target.value;metaCS()};
   if($("mfEd"))$("mfEd").onclick=()=>{MF.ed=!MF.ed;metaCS()};
   if($("mtX"))$("mtX").onclick=()=>{MF.ed=false;metaCS()};
