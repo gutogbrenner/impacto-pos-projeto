@@ -382,7 +382,7 @@ main{padding:30px 34px 64px;max-width:1440px;width:100%;margin:0 auto}
       <div class="fld"><label for="f_sem">Semestre de início</label><input id="f_sem" placeholder="Ex.: 2027/1"></div>
       <div class="fld"><label for="f_kick">Data do kick-off</label><input type="date" id="f_kick"></div>
     </div>
-    <div class="f2"><div class="fld"><label for="f_tprev">Término previsto</label><input type="date" id="f_tprev"><div class="hint">Com kick-off e término, as coletas sem data ganham uma data prevista automática (≈). Data digitada na régua sempre vale mais.</div></div><div class="fld"></div></div>
+    <div class="f2"><div class="fld"><label for="f_tprev">Término previsto</label><input type="date" id="f_tprev"><div class="hint">Com kick-off e término, as coletas sem data ganham uma data prevista automática (≈). Data digitada na régua sempre vale mais.</div></div><div class="fld"><label for="f_pulso">Frequência do pulso (combinada com o cliente)</label><select id="f_pulso"><option value="">Quinzenal (padrão)</option><option value="30">Mensal</option></select><div class="hint">O próximo pulso conta a partir do último contato registrado. Na semana de coleta, o pulso não é enviado.</div></div></div>
     <div class="f2">
       <div class="fld"><label for="f_perfil">Perfil do cliente</label><select id="f_perfil"><option value="">Não definido</option><option>Relacional</option><option>Prático</option><option>Detalhista</option><option>Primeira consultoria</option></select></div>
       <div class="fld"><label for="f_canal">Canal e horário combinados</label><input id="f_canal" placeholder="Ex.: WhatsApp, à tarde"></div>
@@ -480,7 +480,7 @@ main{padding:30px 34px 64px;max-width:1440px;width:100%;margin:0 auto}
   <h3>Registrar contato</h3><div class="ms" id="kSub"></div>
   <form id="fCon">
     <div class="f2">
-      <div class="fld"><label for="k_tp">Tipo</label><select id="k_tp"><option>Pulso quinzenal</option><option>Retorno pós-apresentação</option><option>Combinado inicial</option><option>Contato livre</option></select></div>
+      <div class="fld"><label for="k_tp">Tipo</label><select id="k_tp"><option>Pulso quinzenal</option><option>Pulso mensal</option><option>Retorno pós-apresentação</option><option>Combinado inicial</option><option>Contato livre</option></select></div>
       <div class="fld"><label for="k_cn">Canal</label><select id="k_cn"><option>WhatsApp</option><option>Ligação</option><option>Meet</option><option>E-mail</option></select></div>
     </div>
     <div class="fld"><label>Como o cliente está se sentindo? (1 a 5, opcional)</label><div class="npsg" id="k_n" style="grid-template-columns:repeat(5,1fr)"></div></div>
@@ -490,6 +490,14 @@ main{padding:30px 34px 64px;max-width:1440px;width:100%;margin:0 auto}
     <div class="fld"><label for="k_enc">Encaminhamento</label><input id="k_enc" placeholder="O que vai para o resumo semanal da equipe"></div>
     <div class="ma"><span></span><div class="r"><button type="button" class="pl2" data-close="mCon">Cancelar</button><button class="sv" type="submit">Salvar contato</button></div></div>
   </form>
+</div></div>
+
+<div class="mdb" id="mGp"><div class="md" style="max-width:540px">
+  <h3>Avisar o GP</h3><div class="ms" id="gSub"></div>
+  <div class="fld"><label for="g_to">Para</label><input id="g_to" type="email" placeholder="gp@psjunior.com"><div class="hint">Vem do campo "Gerente do projeto" do projeto. Se estiver vazio, preencha aqui e salve no projeto depois.</div></div>
+  <div class="fld"><label for="g_msg">Mensagem (pronta, edite se quiser)</label><textarea id="g_msg" style="min-height:170px"></textarea></div>
+  <div class="ma"><button type="button" class="pl2" data-close="mGp">Depois</button><div class="r"><button type="button" class="pl2" id="gWa">WhatsApp</button><button type="button" class="pl2" id="gCp">Copiar</button><button type="button" class="sv" id="gMail">Abrir e-mail</button></div></div>
+  <div class="hint" style="margin-top:8px">Ao abrir o e-mail, o WhatsApp ou copiar, a ferramenta registra no projeto que o GP foi avisado, por quem e quando.</div>
 </div></div>
 
 <input type="file" id="fileJson" accept="application/json" hidden>
@@ -739,24 +747,40 @@ function metrics(){
     late:rm.filter(late).length,qual:S.projects.length?Math.round(S.projects.reduce((s,p)=>s+quality(p),0)/S.projects.length):null};
 }
 /* ---------- metas de CS (Planejamento Estratégico 2025-2027 e regra da Brasil Júnior) ---------- */
-let MF={ano:String(new Date().getFullYear()),squad:""};
+let MF={ano:String(new Date().getFullYear()),sem:"",squad:"",ed:false};
+const METAS=()=>({nps:8.5,csat:4,coleta:70,fonte:"Planejamento Estratégico 2025-2027 e Brasil Júnior",dono:"Gerência de CS",revisar:"2027-12-31",...((S.cfg&&S.cfg.metas)||{})});
+const noPer=d=>{d=d||"";if(!d.startsWith(MF.ano))return false;if(!MF.sem)return true;const m=+d.slice(5,7);return MF.sem==="1"?m<=6:m>=7};
 function metaCS(){
-  const el=$("metaCS");if(!el)return;
+  const el=$("metaCS");if(!el)return;const M=METAS();
   const anos=[...new Set(S.projects.flatMap(p=>COLS.map(([k])=>(colRaw(p,k).data||"").slice(0,4)).concat([(p.dataEntrega||"").slice(0,4)])).filter(Boolean))].sort().reverse();
   const squads=[...new Set(S.projects.map(p=>p.squad).filter(Boolean))].sort();
   const ps=S.projects.filter(p=>!MF.squad||p.squad===MF.squad);
-  const notas=k=>ps.flatMap(p=>{const c=colRaw(p,k);return c.status==="feita"&&(c.data||"").startsWith(MF.ano)&&notaNum(c.nota)!=null?[notaNum(c.nota)]:[]});
+  const per=MF.ano+(MF.sem?"/"+MF.sem:"");
+  const notas=k=>ps.flatMap(p=>{const c=colRaw(p,k);return c.status==="feita"&&noPer(c.data)&&notaNum(c.nota)!=null?[notaNum(c.nota)]:[]});
   const nps=notas("nps"),csat=["csatCom","csat1","feedMiddle","csat2"].flatMap(notas);
   const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:null;
-  const fin=ps.filter(p=>p.status==="Entregue"&&(p.dataEntrega||"").startsWith(MF.ano));
+  const fin=ps.filter(p=>p.status==="Entregue"&&noPer(p.dataEntrega));
   const comCsat=fin.filter(p=>["csatCom","csat1","feedMiddle","csat2"].some(k=>colRaw(p,k).status==="feita"));
-  const taxa=fin.length?Math.round(comCsat.length/fin.length*100):null;
-  const n=avg(nps),c=avg(csat);const cor=(v,m)=>v==null?"":v>=m?"var(--ok)":"var(--er)";
-  const card=(t,v,meta,sub,col)=>`<div class="card kc" style="--k:${col||"var(--cyan)"}"><small>${t}</small><strong>${v==null?"—":String(v).replace(".",",")}</strong><small>${meta} · ${sub}</small></div>`;
-  el.innerHTML=`<div class="rgh" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px"><h2 class="st" style="margin:0">Metas de CS <small>Planejamento Estratégico 2025-2027 e Brasil Júnior</small></h2>
-    <div style="display:flex;gap:8px"><select id="mfAno">${anos.map(a=>`<option${a===MF.ano?" selected":""}>${a}</option>`).join("")}</select><select id="mfSq"><option value="">Todos os squads</option>${squads.map(q=>`<option${q===MF.squad?" selected":""}>${esc(q)}</option>`).join("")}</select></div></div>
-    <div class="kp" style="grid-template-columns:repeat(3,1fr)">${card("NPS médio",n,"meta 8,5 ou mais",`${nps.length} NPS em ${MF.ano}`,cor(n,8.5))}${card("CSAT médio",c,"meta 4 ou mais",`${csat.length} CSATs em ${MF.ano}`,cor(c,4))}${card("Taxa de coleta de CSAT",taxa==null?null:taxa+"%","mínimo da BJ: 70%",`${comCsat.length} de ${fin.length} projetos finalizados em ${MF.ano}`,taxa==null?"":taxa>=70?"var(--ok)":"var(--er)")}</div>`;
-  $("mfAno").onchange=e=>{MF.ano=e.target.value;metaCS()};$("mfSq").onchange=e=>{MF.squad=e.target.value;metaCS()};
+  const comNps=fin.filter(p=>colRaw(p,"nps").status==="feita");
+  const taxa=fin.length?Math.round(comCsat.length/fin.length*100):null,taxaN=fin.length?Math.round(comNps.length/fin.length*100):null;
+  const n=avg(nps),c=avg(csat);const cor=(v,m)=>v==null?"":v>=m?"var(--ok)":"var(--er)";const br=v=>String(v).replace(".",",");
+  const venc=M.revisar&&diff(M.revisar)<0;
+  const card=(t,v,meta,sub,col)=>`<div class="card kc" style="--k:${col||"var(--cyan)"}"><small>${t}</small><strong>${v==null?"—":br(v)}</strong><small>${meta} · ${sub}</small></div>`;
+  el.innerHTML=`<div class="rgh" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px"><h2 class="st" style="margin:0">Metas de CS <small>${esc(M.fonte)}</small></h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="mfAno">${anos.map(a=>`<option${a===MF.ano?" selected":""}>${a}</option>`).join("")}</select><select id="mfSem"><option value="">Ano todo</option><option value="1"${MF.sem==="1"?" selected":""}>1º semestre</option><option value="2"${MF.sem==="2"?" selected":""}>2º semestre</option></select><select id="mfSq"><option value="">Todos os squads</option>${squads.map(q=>`<option${q===MF.squad?" selected":""}>${esc(q)}</option>`).join("")}</select>${ADMIN()?`<button class="mini o" id="mfEd">Editar metas</button>`:""}</div></div>
+    ${venc?`<div class="warn r" style="margin-bottom:10px"><span>⏰ As metas venceram em ${fmt(M.revisar)}. ${esc(M.dono)}: revise com o novo Planejamento Estratégico.</span></div>`:""}
+    ${MF.ed?`<div class="card" style="margin-bottom:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end">
+      <div class="fld"><label>NPS mínimo</label><input id="mtN" type="number" step="0.1" value="${M.nps}"></div><div class="fld"><label>CSAT mínimo</label><input id="mtC" type="number" step="0.1" value="${M.csat}"></div>
+      <div class="fld"><label>Taxa de coleta (%)</label><input id="mtT" type="number" value="${M.coleta}"></div><div class="fld"><label>Responsável</label><input id="mtD" value="${esc(M.dono)}"></div>
+      <div class="fld"><label>Revisar até</label><input id="mtR" type="date" value="${esc(M.revisar||"")}"></div><div class="fld"><label>Fonte</label><input id="mtF" value="${esc(M.fonte)}"></div>
+      <div style="display:flex;gap:6px"><button class="mini o" id="mtX">Cancelar</button><button class="mini solid" id="mtS">Salvar metas</button></div></div>`:""}
+    <div class="kp" style="grid-template-columns:repeat(4,1fr)">${card("NPS médio",n,`meta ${br(M.nps)} ou mais`,`${nps.length} NPS em ${per}`,cor(n,M.nps))}${card("CSAT médio",c,`meta ${br(M.csat)} ou mais`,`${csat.length} CSATs em ${per}`,cor(c,M.csat))}${card("Taxa de coleta de CSAT",taxa==null?null:taxa+"%",`mínimo ${M.coleta}% (BJ)`,`${comCsat.length} de ${fin.length} finalizados em ${per}`,taxa==null?"":taxa>=M.coleta?"var(--ok)":"var(--er)")}${card("Taxa de coleta de NPS",taxaN==null?null:taxaN+"%","meta 100% dos finalizados",`${comNps.length} de ${fin.length} finalizados em ${per}`,taxaN==null?"":taxaN>=100?"var(--ok)":taxaN>=M.coleta?"var(--wa)":"var(--er)")}</div>
+    <div class="mu sm" style="margin-top:6px">Metas mantidas por ${esc(M.dono)}${M.revisar?` · revisar até ${fmt(M.revisar)}`:""}.</div>`;
+  $("mfAno").onchange=e=>{MF.ano=e.target.value;metaCS()};$("mfSem").onchange=e=>{MF.sem=e.target.value;metaCS()};$("mfSq").onchange=e=>{MF.squad=e.target.value;metaCS()};
+  if($("mfEd"))$("mfEd").onclick=()=>{MF.ed=!MF.ed;metaCS()};
+  if($("mtX"))$("mtX").onclick=()=>{MF.ed=false;metaCS()};
+  if($("mtS"))$("mtS").onclick=()=>{const m={nps:parseFloat($("mtN").value)||8.5,csat:parseFloat($("mtC").value)||4,coleta:parseInt($("mtT").value)||70,dono:$("mtD").value.trim()||"Gerência de CS",revisar:$("mtR").value||"",fonte:$("mtF").value.trim()||M.fonte,atualizadoPor:ME,atualizadoEm:nowIso()};
+    db.collection("settings").doc("config").set({metas:m},{merge:true}).then(()=>{MF.ed=false;toast("Metas salvas.")}).catch(e=>toast("Erro: "+(e.code||e.message)))};
 }
 function dash(){
   try{metaCS()}catch(e){console.warn("metas",e)}
@@ -817,8 +841,8 @@ function projs(){
       ${p.status==="Em andamento"?projCsLine(p):""}${p.responsavelEmail?"":'<div class="nx" style="color:var(--er)">⚠ Sem responsável pelo follow-up</div>'}${nx}</div>`}).join(""):
     `<div class="card es" style="grid-column:1/-1"><b>${S.projects.length?"Nada encontrado":"Nenhum projeto ainda"}</b>${S.projects.length?"Tente outro termo ou filtro.":"Cadastre o primeiro projeto ou importe uma planilha em Configurações."}</div>`;
 }
-const F={titulo:"f_titulo",cliente:"f_cliente",email:"f_email",telefone:"f_telefone",responsavelEmail:"f_resp",tipo:"f_tipo",status:"f_status",dataEntrega:"f_entrega",valor:"f_valor",gargalo:"f_gargalo",solucao:"f_solucao",kpi:"f_kpi",antes:"f_antes",unidade:"f_unid",csEmail:"f_cs",gpEmail:"f_gp",semestre:"f_sem",kickoff:"f_kick",terminoPrevisto:"f_tprev",perfil:"f_perfil",canalPref:"f_canal",expectativa:"f_expect"};
-const FL={titulo:"título",cliente:"cliente",email:"e-mail",telefone:"telefone",responsavelEmail:"responsável",tipo:"escopo",status:"status",dataEntrega:"entrega",valor:"valor",gargalo:"gargalo",solucao:"solução",kpi:"KPI",antes:"valor antes",unidade:"unidade",csEmail:"CS",gpEmail:"GP",semestre:"semestre",kickoff:"kick-off",terminoPrevisto:"término previsto",perfil:"perfil",canalPref:"canal combinado",expectativa:"expectativa",coletas:"régua de coletas"};
+const F={titulo:"f_titulo",cliente:"f_cliente",email:"f_email",telefone:"f_telefone",responsavelEmail:"f_resp",tipo:"f_tipo",status:"f_status",dataEntrega:"f_entrega",valor:"f_valor",gargalo:"f_gargalo",solucao:"f_solucao",kpi:"f_kpi",antes:"f_antes",unidade:"f_unid",csEmail:"f_cs",gpEmail:"f_gp",semestre:"f_sem",kickoff:"f_kick",terminoPrevisto:"f_tprev",pulsoDias:"f_pulso",perfil:"f_perfil",canalPref:"f_canal",expectativa:"f_expect"};
+const FL={titulo:"título",cliente:"cliente",email:"e-mail",telefone:"telefone",responsavelEmail:"responsável",tipo:"escopo",status:"status",dataEntrega:"entrega",valor:"valor",gargalo:"gargalo",solucao:"solução",kpi:"KPI",antes:"valor antes",unidade:"unidade",csEmail:"CS",gpEmail:"GP",semestre:"semestre",kickoff:"kick-off",terminoPrevisto:"término previsto",pulsoDias:"frequência do pulso",perfil:"perfil",canalPref:"canal combinado",expectativa:"expectativa",coletas:"régua de coletas"};
 function projRems(id){const p=P(id);$("projRems").innerHTML=S.reminders.filter(r=>r.projetoId===id).sort((a,b)=>a.dataAgendada.localeCompare(b.dataAgendada)).map(r=>row(r,p)).join("")||'<div class="empty">Defina a data de entrega e salve para gerar os ciclos.</div>'}
 function openP(id){
   editing=id;const p=id?P(id):null;
@@ -843,7 +867,7 @@ $("fProj").onsubmit=e=>{
   if(v("f_status")==="Entregue"&&!v("f_gargalo"))return toast("Descreva o gargalo inicial do cliente.");
   if(v("f_status")==="Entregue"&&!$("f_entrega").value)return toast("Informe a data de entrega.");
   const d={titulo:v("f_titulo"),cliente:v("f_cliente"),email:v("f_email").toLowerCase(),telefone:v("f_telefone"),responsavelEmail:v("f_resp").toLowerCase(),tipo:$("f_tipo").value,status:$("f_status").value,dataEntrega:$("f_entrega").value||null,valor:parseFloat($("f_valor").value)||null,gargalo:v("f_gargalo"),solucao:v("f_solucao"),kpi:v("f_kpi"),antes:$("f_antes").value===""?null:parseFloat($("f_antes").value),unidade:v("f_unid"),
-    csEmail:v("f_cs").toLowerCase(),gpEmail:v("f_gp").toLowerCase(),semestre:v("f_sem"),kickoff:$("f_kick").value||null,terminoPrevisto:$("f_tprev").value||null,perfil:$("f_perfil").value,canalPref:v("f_canal"),expectativa:v("f_expect")};
+    csEmail:v("f_cs").toLowerCase(),gpEmail:v("f_gp").toLowerCase(),semestre:v("f_sem"),kickoff:$("f_kick").value||null,terminoPrevisto:$("f_tprev").value||null,pulsoDias:$("f_pulso").value,perfil:$("f_perfil").value,canalPref:v("f_canal"),expectativa:v("f_expect")};
   d.coletas=reguaRead(editing?P(editing):null);
   if(d.status==="Entregue"&&!d.responsavelEmail)d.responsavelEmail=d.csEmail||ME;
   const was=editing;let p;
@@ -1130,7 +1154,8 @@ document.addEventListener("click",e=>{
       save();renderAll();toast(`${n} projeto(s) transferido(s) para ${nm(to)}. Os próximos lembretes já vão para essa pessoa.`);break}
     case"col":openCol(id,a.dataset.k);break;
     case"con":openCon(id);break;
-    case"pulso":{const p=P(id);if(p){window.open(waLink(p.telefone,pulsoMsg(p)),"_blank","noopener");openCon(id,"Pulso quinzenal")}break}
+    case"gp":openGp(id);break;
+    case"pulso":{const p=P(id);if(p){window.open(waLink(p.telefone,pulsoMsg(p)),"_blank","noopener");openCon(id,pulsoNome(p))}break}
     case"rmex":if(confirm("Remover os projetos de exemplo e seus ciclos?")){const ex=new Set(S.projects.filter(p=>p.exemplo).map(p=>p.id));S.projects=S.projects.filter(p=>!ex.has(p.id));S.reminders=S.reminders.filter(r=>!ex.has(r.projetoId));save();renderAll()}break;
   }
 });
@@ -1148,6 +1173,7 @@ const COLS=[["csatCom","CSAT Comercial",5],["csat1","CSAT Parcial 1",5],["feedMi
 const COLN=Object.fromEntries(COLS.map(([k,l])=>[k,l])),COLE=Object.fromEntries(COLS.map(([k,,e])=>[k,e]));
 const SEMC={verde:"Verde",amarelo:"Amarelo",vermelho:"Vermelho"};
 const PULSO_DIAS=14,SEM_CONTATO=21;
+const pulsoDe=p=>+(p&&p.pulsoDias)||PULSO_DIAS,pulsoNome=p=>pulsoDe(p)>=28?"Pulso mensal":"Pulso quinzenal";
 const firstName=e=>{const n=nm(e);return n&&n!==e?n.split(" ")[0]:(e||"").split("@")[0]};
 /* "4/5" → 4 · "4,5" → 4.5 · "9,5" → 9.5 */
 const notaNum=v=>{if(v==null||v==="")return null;if(typeof v==="number")return v;const s=String(v).trim();const m=s.match(/^(\d+(?:[.,]\d+)?)\s*(?:\/\s*\d+)?$/);return m?parseFloat(m[1].replace(",",".")):null};
@@ -1176,7 +1202,7 @@ const lastContato=p=>{const l=contatos(p);return l.length?l[l.length-1]:null};
 /* próximo pulso: 14 dias depois do último contato (ou do kick-off). Se cair perto de uma coleta, a coleta já cobre. */
 function pulsoInfo(p){
   if(p.status!=="Em andamento")return null;
-  const lc=lastContato(p),base=lc?lc.data:(p.kickoff||p.criadoEm||today()),next=addD(base,PULSO_DIAS);
+  const lc=lastContato(p),base=lc?lc.data:(p.kickoff||p.criadoEm||today()),next=addD(base,pulsoDe(p));
   const cobre=COLS.map(([k,l])=>({k,l,c:colOf(p,k)})).find(x=>x.c.status!=="feita"&&x.c.status!=="nao_teve"&&x.c.prev&&Math.abs(Math.round((parse(x.c.prev)-parse(next))/864e5))<=4);
   return{next,due:diff(next)<=0&&!cobre,cobre:cobre?cobre.l:null,semContato:lc?-diff(lc.data):null};
 }
@@ -1225,7 +1251,7 @@ function reguaRead(p){
 /* ---------- página Acompanhamento ---------- */
 function acomp(){
   const st=csStats(),kp=(t,v,s,c)=>`<div class="card kc" style="--k:${c||"var(--cyan)"}"><small>${t}</small><strong>${v}</strong><small>${s}</small></div>`;
-  $("acKp").innerHTML=kp("Em andamento",st.and,"projetos acompanhados")+kp("Coletas atrasadas",st.atr,"data prevista já passou",st.atr?"var(--er)":"var(--ok)")+kp("Pulsos para enviar",st.pul,`a cada ${PULSO_DIAS} dias, fora semana de coleta`,st.pul?"var(--wa)":"var(--ok)")+kp("Em risco",st.ver+st.ama,`${st.ver} vermelho · ${st.ama} amarelo`,st.ver?"var(--er)":st.ama?"var(--wa)":"var(--ok)")+kp("Coletas realizadas",st.taxa==null?"—":st.taxa+"%",`${st.feitas} feitas · ${st.nao} não teve · ${st.atr} atrasadas`);
+  $("acKp").innerHTML=kp("Em andamento",st.and,"projetos acompanhados")+kp("Coletas atrasadas",st.atr,"data prevista já passou",st.atr?"var(--er)":"var(--ok)")+kp("Pulsos para enviar",st.pul,"quinzenal ou mensal, como combinado; fora da semana de coleta",st.pul?"var(--wa)":"var(--ok)")+kp("Em risco",st.ver+st.ama,`${st.ver} vermelho · ${st.ama} amarelo`,st.ver?"var(--er)":st.ama?"var(--wa)":"var(--ok)")+kp("Coletas feitas (todas)",st.taxa==null?"—":st.taxa+"%",`${st.feitas} feitas · ${st.nao} não teve · ${st.atr} atrasadas · a taxa de CSAT da BJ está no Painel`);
   const soon=p=>COLS.some(([k])=>colSt(p,k)==="proxima")||((pulsoInfo(p)||{}).next&&diff(pulsoInfo(p).next)<=14);
   const FS={acao:["Precisa de ação",needsAct],risco:["Em risco",p=>{const s=semaforo(p);return s&&s.cor!=="verde"}],proximos:["Próximos 14 dias",p=>p.status==="Em andamento"&&soon(p)],andamento:["Em andamento",p=>p.status==="Em andamento"],todos:["Todos",()=>true]};
   $("segA").innerHTML=Object.entries(FS).map(([k,[l,f]])=>`<button class="${AF===k?"on":""}" data-af="${k}">${l}<b>${S.projects.filter(f).length}</b></button>`).join("");
@@ -1239,9 +1265,9 @@ function acCard(p){
     const sub=x==="feita"||x==="baixa"?(c.nota!=null&&c.nota!==""?`nota ${esc(c.nota)}`:"feita"):x==="nao"?"não teve":c.prev?`${c.auto?"≈ ":""}${fmt(c.prev)} · ${COLLB[x]}`:x==="semdata"&&c.gatilho?esc(cut(c.gatilho.replace(/ \(padrão.*\)$/,""),38)):COLLB[x];
     return`<button class="ch ${cls}" data-act="col" data-id="${p.id}" data-k="${k}" title="${esc(c.gatilho||"")}">${l}<small>${sub}</small></button>`}).join("");
   const pul=pi?(pi.due?`<span class="tag a">Pulso pendente desde ${fmt(pi.next)}</span>`:pi.cobre?`<span class="mu sm">Próximo pulso coberto pela coleta ${esc(pi.cobre)}</span>`:`<span class="mu sm">Próximo pulso ${fmt(pi.next)} (${rel(pi.next)})</span>`):"";
-  const btn=(pi?`${p.telefone?`<button class="mini o${pi.due?" due":""}" data-act="pulso" data-id="${p.id}">＋ Pulso</button>`:""}`:"")+`<button class="mini o" data-act="con" data-id="${p.id}">＋ Contato</button>${p.driveUrl?`<a class="mini o" href="${esc(p.driveUrl)}" target="_blank" rel="noopener">📁 Drive</a>`:""}<button class="mini solid" data-act="proj" data-id="${p.id}">Abrir projeto</button>`;
+  const btn=(pi?`${p.telefone?`<button class="mini o${pi.due?" due":""}" data-act="pulso" data-id="${p.id}">＋ Pulso</button>`:""}`:"")+(s&&s.cor==="vermelho"?(gpAvisado(p)?"":`<button class="mini solid" style="background:var(--er);border-color:var(--er)" data-act="gp" data-id="${p.id}">⚠ Avisar GP</button>`):"")+`<button class="mini o" data-act="con" data-id="${p.id}">＋ Contato</button>${p.driveUrl?`<a class="mini o" href="${esc(p.driveUrl)}" target="_blank" rel="noopener">📁 Drive</a>`:""}<button class="mini solid" data-act="proj" data-id="${p.id}">Abrir projeto</button>`;
   return`<div class="card rg ${s?s.cor:""}"><div class="rgh"><div style="display:flex;gap:10px;align-items:flex-start"><span class="dot ${s?s.cor:""}" style="margin-top:5px" title="${s?esc(s.why.join(" · ")||"tudo em dia"):""}"></span><div><div class="t1">${esc(p.titulo)}</div><div class="t2">${esc(p.cliente)} · ${esc(p.tipo||"Sem escopo")} · <span class="tag ${SB[p.status]||"a"}">${esc(p.status)}</span> · CS ${p.csEmail?esc(nm(p.csEmail)):p.csNome?esc(p.csNome):'<span class="tag r">sem CS</span>'}${p.gpEmail?` · GP ${esc(nm(p.gpEmail))}`:p.gpNome?` · GP ${esc(p.gpNome)}`:""}${p.semestre?` · ${esc(p.semestre)}`:""}</div></div></div><div class="ac" style="display:flex;gap:6px;flex-wrap:wrap">${btn}</div></div>
-    ${s&&s.why.length?`<div class="alrt ${s.cor}">${s.cor==="vermelho"?"⚠":"●"} ${esc(s.why.join(" · "))}</div>`:""}
+    ${s&&s.why.length?`<div class="alrt ${s.cor}">${s.cor==="vermelho"?"⚠":"●"} ${esc(s.why.join(" · "))}${s.cor==="vermelho"?(()=>{const a=gpAvisado(p);return a?` · GP avisado em ${fmt(a.em)} por ${esc(firstName(a.por))} (${esc(a.canal)})`:" · GP ainda não avisado"})():""}</div>`:""}
     <div class="rg5">${chips}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${pul}${p.perfil?`<span class="tag">${esc(p.perfil)}</span>`:""}${p.canalPref?`<span class="mu sm">Combinado: ${esc(p.canalPref)}</span>`:""}</div>
     ${p.expectativa?`<div class="lastc"><b style="color:var(--tx)">Para valer a pena:</b> ${esc(cut(p.expectativa,220))}</div>`:""}
@@ -1271,7 +1297,7 @@ $("fCol").onsubmit=e=>{
   p.coletas={...(p.coletas||{}),[k]:c};
   p.historico=[...(p.historico||[]),{em:nowIso(),por:ME,acao:`registrou ${COLN[k]}: ${st==="feita"?"feita"+(c.nota?" (nota "+c.nota+")":""):st==="nao_teve"?"não teve ("+c.motivo+")":"pendente"}`}].slice(-30);
   save();closeM("mCol");renderAll();
-  toast(st==="feita"&&notaNivel(k,c.nota)==="baixa"?"Coleta salva. Nota baixa: o projeto ficou vermelho, avise o GP hoje.":"Coleta salva.");
+  if(st==="feita"&&notaNivel(k,c.nota)==="baixa"&&(semaforo(p)||{}).cor==="vermelho"){toast("Coleta salva. Nota baixa: o projeto ficou vermelho. O aviso ao GP já está pronto.");openGp(id)}else toast("Coleta salva.");
 };
 /* ---------- registrar contato / pulso ---------- */
 const kSc=$("k_n");kSc.innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-kn="${n}">${n}</button>`).join("");
@@ -1282,15 +1308,29 @@ $("k_sg").onclick=e=>{const b=e.target.closest("[data-sg]");if(b){kSg=b.dataset.
 function openCon(id,tipo){
   const p=P(id);if(!p)return;conId=id;kN=null;kSg="";
   $("kSub").textContent=`${p.titulo} · ${p.cliente}${p.canalPref?" · combinado: "+p.canalPref:""}`;
-  $("k_tp").value=tipo||"Pulso quinzenal";$("k_cn").value="WhatsApp";$("k_txt").value="";$("k_enc").value="";paintK();openM("mCon");
+  $("k_tp").value=tipo||pulsoNome(p);$("k_cn").value="WhatsApp";$("k_txt").value="";$("k_enc").value="";paintK();openM("mCon");
 }
 $("fCon").onsubmit=e=>{
   e.preventDefault();const p=P(conId);if(!p)return;const t=$("k_txt").value.trim();
   if(!t)return toast("Registre o que o cliente disse.");if(!kSg)return toast("Escolha a cor do semáforo.");
   p.contatos=[...(p.contatos||[]),{id:uid("CT"),data:today(),tipo:$("k_tp").value,canal:$("k_cn").value,nota:kN,sinal:kSg,texto:t,enc:$("k_enc").value.trim(),por:ME}].slice(-100);
   save();closeM("mCon");renderAll();
-  toast(kSg==="vermelho"?`Contato salvo. Vermelho: fale com o GP${p.gpEmail?" ("+nm(p.gpEmail)+")":""} ainda hoje.`:"Contato salvo.");
+  if(kSg==="vermelho"){toast("Contato salvo. Vermelho: o aviso ao GP já está pronto.");openGp(p.id)}else toast("Contato salvo.");
 };
+/* ---------- aviso ao GP quando o projeto fica vermelho ---------- */
+let gpId=null;
+const ultEvento=p=>[...(p.contatos||[]).map(c=>c.data||""),...COLS.map(([k])=>{const c=colRaw(p,k);return c.status==="feita"?c.data||"":""})].filter(Boolean).sort().pop()||"";
+const gpAvisado=p=>{const a=(p.gpAvisos||[]).slice(-1)[0];return a&&String(a.em).slice(0,10)>=ultEvento(p)?a:null};
+function gpTexto(p){const s=semaforo(p)||{why:[]},lc=lastContato(p),gp=p.gpEmail?firstName(p.gpEmail):(p.gpNome||"").split(" ")[0];
+  return[`Oi${gp?" "+gp:""}! O projeto "${p.titulo}" (${p.cliente}) ficou vermelho no acompanhamento de CS.`,"",`Motivo: ${s.why.join("; ")||"sinal vermelho registrado"}.`,
+    lc?`Último contato (${fmt(lc.data)}, ${lc.canal}): "${lc.texto}"`:"",lc&&lc.enc?`Sugestão do CS: ${lc.enc}`:"","",`Podemos combinar hoje a resposta ao cliente?`,"",`${firstName(ME)} · Customer Success`,S.cfg.urlApp?`Acompanhamento: ${S.cfg.urlApp}`:""].filter((x,i,a)=>x!==""||a[i-1]!=="").join("\n")}
+function openGp(id){const p=P(id);if(!p)return;gpId=id;$("gSub").textContent=`${p.titulo} · ${p.cliente}${p.gpNome&&!p.gpEmail?" · GP "+p.gpNome:""}`;$("g_to").value=p.gpEmail||"";$("g_msg").value=gpTexto(p);openM("mGp")}
+function gpReg(canal){const p=P(gpId);if(!p)return;const to=$("g_to").value.trim().toLowerCase();if(to&&!p.gpEmail&&/^[^@\s]+@[^@\s]+$/.test(to))p.gpEmail=to;
+  p.gpAvisos=[...(p.gpAvisos||[]),{em:nowIso(),por:ME,canal,para:to||p.gpNome||""}].slice(-20);
+  p.historico=[...(p.historico||[]),{em:nowIso(),por:ME,acao:`avisou o GP${to?" ("+to+")":""} por ${canal}: projeto vermelho`}].slice(-30);save();closeM("mGp");renderAll();toast("GP avisado e registrado no projeto.")}
+$("gMail").onclick=()=>{const p=P(gpId);if(!p)return;location.href=`mailto:${encodeURIComponent($("g_to").value.trim())}?subject=${encodeURIComponent("[CS] Sinal vermelho · "+p.titulo)}&body=${encodeURIComponent($("g_msg").value)}`;gpReg("e-mail")};
+$("gWa").onclick=()=>{window.open((MOB?"https://wa.me/?text=":"https://web.whatsapp.com/send?text=")+encodeURIComponent($("g_msg").value),"_blank","noopener");gpReg("WhatsApp")};
+$("gCp").onclick=()=>{navigator.clipboard.writeText($("g_msg").value).then(()=>gpReg("mensagem copiada")).catch(()=>{$("g_msg").select();toast("Copie o texto selecionado.")})};
 const pulsoMsg=p=>`Oi! Aqui é ${firstName(ME)}, do Customer Success da PS Júnior. Passando rapidinho: de 1 a 5, como você está se sentindo com o projeto "${p.titulo}"? Se quiser comentar algo, é só responder por aqui.`;
 /* ---------- importar histórico das planilhas CS 2025 / CS 2026 ---------- */
 const CSMAP={csatCom:["csat comercial"],csat1:["csat parcial 1"],feedMiddle:["feedmiddle","feed middle"],csat2:["csat parcial 2"],nps:["nps"]};
