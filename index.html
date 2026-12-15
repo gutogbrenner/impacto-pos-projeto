@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PS Júnior · Customer Success</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -1 171 171'%3E%3Cpath fill='%2308b1e0' d='M5 0.6 L60 31 L60 98.5 L0 66.5 L0 5 Q0 -2 5 0.6Z M0 69.5 L60 101.5 L5 130.6 Q0 133.2 0 128Z'/%3E%3Cpath fill='%235ccbf7' d='M62.5 32.5 L118 0.6 Q123 -2 123 5 L123 65.5Z M62.5 35.5 L123 68.5 L123 128.5 Q123 135 118 132.3 L62.5 102.5Z M62.5 105.5 L123 137.5 L67.5 165.5 Q62.5 168 62.5 163Z'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a1a30"><link rel="apple-touch-icon" href="icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -1 171 171'%3E%3Cpath fill='%2308b1e0' d='M5 0.6 L60 31 L60 98.5 L0 66.5 L0 5 Q0 -2 5 0.6Z M0 69.5 L60 101.5 L5 130.6 Q0 133.2 0 128Z'/%3E%3Cpath fill='%235ccbf7' d='M62.5 32.5 L118 0.6 Q123 -2 123 5 L123 65.5Z M62.5 35.5 L123 68.5 L123 128.5 Q123 135 118 132.3 L62.5 102.5Z M62.5 105.5 L123 137.5 L67.5 165.5 Q62.5 168 62.5 163Z'/%3E%3C/svg%3E">
 <script>
 /* ===================== CONFIGURAÇÃO DO FIREBASE ===================== */
 window.FIREBASE_CONFIG = {
@@ -288,6 +288,7 @@ main{padding:30px 34px 64px;max-width:1440px;width:100%;margin:0 auto}
     <div class="top"><div><h1>Painel</h1><div class="sub">O impacto real dos projetos da PS Júnior — atualizado sozinho a cada resposta de cliente.</div></div>
       <button class="sv" data-act="newp">＋ Novo projeto</button></div>
     <div id="dashAlerts"></div>
+    <div id="metaCS"></div>
     <div class="kp" id="dashKp"></div>
     <div class="g3">
       <div class="card"><h2 class="st">Precisa de ação agora <small id="attnN"></small></h2><div id="attn"></div></div>
@@ -737,7 +738,28 @@ function metrics(){
     resp:closed.length?pct(D.length,closed.length):null,closedN:closed.length,roi:rois.length?rois.reduce((a,b)=>a+b,0)/rois.length:null,roiN:rois.length,ganho,
     late:rm.filter(late).length,qual:S.projects.length?Math.round(S.projects.reduce((s,p)=>s+quality(p),0)/S.projects.length):null};
 }
+/* ---------- metas de CS (Planejamento Estratégico 2025-2027 e regra da Brasil Júnior) ---------- */
+let MF={ano:String(new Date().getFullYear()),squad:""};
+function metaCS(){
+  const el=$("metaCS");if(!el)return;
+  const anos=[...new Set(S.projects.flatMap(p=>COLS.map(([k])=>(colRaw(p,k).data||"").slice(0,4)).concat([(p.dataEntrega||"").slice(0,4)])).filter(Boolean))].sort().reverse();
+  const squads=[...new Set(S.projects.map(p=>p.squad).filter(Boolean))].sort();
+  const ps=S.projects.filter(p=>!MF.squad||p.squad===MF.squad);
+  const notas=k=>ps.flatMap(p=>{const c=colRaw(p,k);return c.status==="feita"&&(c.data||"").startsWith(MF.ano)&&notaNum(c.nota)!=null?[notaNum(c.nota)]:[]});
+  const nps=notas("nps"),csat=["csatCom","csat1","feedMiddle","csat2"].flatMap(notas);
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:null;
+  const fin=ps.filter(p=>p.status==="Entregue"&&(p.dataEntrega||"").startsWith(MF.ano));
+  const comCsat=fin.filter(p=>["csatCom","csat1","feedMiddle","csat2"].some(k=>colRaw(p,k).status==="feita"));
+  const taxa=fin.length?Math.round(comCsat.length/fin.length*100):null;
+  const n=avg(nps),c=avg(csat);const cor=(v,m)=>v==null?"":v>=m?"var(--ok)":"var(--er)";
+  const card=(t,v,meta,sub,col)=>`<div class="card kc" style="--k:${col||"var(--cyan)"}"><small>${t}</small><strong>${v==null?"—":String(v).replace(".",",")}</strong><small>${meta} · ${sub}</small></div>`;
+  el.innerHTML=`<div class="rgh" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px"><h2 class="st" style="margin:0">Metas de CS <small>Planejamento Estratégico 2025-2027 e Brasil Júnior</small></h2>
+    <div style="display:flex;gap:8px"><select id="mfAno">${anos.map(a=>`<option${a===MF.ano?" selected":""}>${a}</option>`).join("")}</select><select id="mfSq"><option value="">Todos os squads</option>${squads.map(q=>`<option${q===MF.squad?" selected":""}>${esc(q)}</option>`).join("")}</select></div></div>
+    <div class="kp" style="grid-template-columns:repeat(3,1fr)">${card("NPS médio",n,"meta 8,5 ou mais",`${nps.length} NPS em ${MF.ano}`,cor(n,8.5))}${card("CSAT médio",c,"meta 4 ou mais",`${csat.length} CSATs em ${MF.ano}`,cor(c,4))}${card("Taxa de coleta de CSAT",taxa==null?null:taxa+"%","mínimo da BJ: 70%",`${comCsat.length} de ${fin.length} projetos finalizados em ${MF.ano}`,taxa==null?"":taxa>=70?"var(--ok)":"var(--er)")}</div>`;
+  $("mfAno").onchange=e=>{MF.ano=e.target.value;metaCS()};$("mfSq").onchange=e=>{MF.squad=e.target.value;metaCS()};
+}
 function dash(){
+  try{metaCS()}catch(e){console.warn("metas",e)}
   const m=metrics(),kp=(t,v,s,c)=>`<div class="card"><small>${t}</small><strong${c?` style="color:${c}"`:""}>${v}</strong><small>${s}</small></div>`;
   const al=S.alertas.filter(a=>a.tipo==="detrator");
   $("dashAlerts").innerHTML=al.map(a=>`<div class="warn r"><span>🚨 <b>Detrator:</b> ${esc(a.cliente)} deu NPS <b>${a.nps}</b> em "${esc(a.projeto)}"${a.comentario?` — “${esc(cut(a.comentario,140))}”`:""}. Um ciclo de recuperação foi criado para ${esc(a.responsavel||"o responsável")}.</span><button class="mini" data-act="resolve" data-id="${a.id}">Marcar como tratado</button></div>`).join("")
@@ -1338,4 +1360,5 @@ function renderAll(){
 go(location.hash.slice(1)||"painel");
 })();
 </script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body></html>
